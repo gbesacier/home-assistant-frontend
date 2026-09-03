@@ -273,14 +273,6 @@ export const configSections: Record<string, PageNavigation[]> = {
       adminOnly: true,
     },
     {
-      path: "/config/tools",
-      translationKey: "tools",
-      iconPath: mdiHammer,
-      iconColor: "#7A5AA6",
-      core: true,
-      adminOnly: true,
-    },
-    {
       path: "/config/info",
       translationKey: "about",
       iconPath: mdiInformationOutline,

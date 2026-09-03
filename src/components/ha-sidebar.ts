@@ -2,6 +2,7 @@ import {
   mdiBell,
   mdiCellphoneCog,
   mdiCog,
+  mdiHammer,
   mdiMenu,
   mdiMenuOpen,
 } from "@mdi/js";
@@ -428,7 +429,10 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     // prettier-ignore
     return html`
       ${this.hass.user?.is_admin
-        ? this._renderConfiguration(selectedPanel)
+        ? html`
+            ${this._renderConfiguration(selectedPanel)}
+            ${this._renderTools()}
+          `
         : this._renderExternalConfiguration()}
       ${this._renderNotifications()}
       ${this._renderUserItem(selectedPanel)}
@@ -476,7 +480,9 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     if (!this.hass.user?.is_admin) {
       return nothing;
     }
-    const isSelected = selectedPanel === "config";
+    const isSelected =
+      selectedPanel === "config" &&
+      !this.route.path.startsWith("/config/tools");
     return html`
       <ha-list-item-button
         class="configuration ${classMap({ selected: isSelected })}"
@@ -512,6 +518,30 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
               "sidebar-config",
               this.hass.localize("panel.config")
             )
+          : nothing
+      }
+    `;
+  }
+
+  private _renderTools() {
+    if (!this.hass.user?.is_admin) {
+      return nothing;
+    }
+    const title =
+      this.hass.localize("ui.panel.config.dashboard.tools.main") || "Tools";
+    const isSelected = this.route.path.startsWith("/config/tools");
+    return html`
+      <ha-list-item-button
+        class="configuration ${classMap({ selected: isSelected })}"
+        href="/config/tools"
+        id="sidebar-tools"
+      >
+        <ha-svg-icon slot="start" .path=${mdiHammer}></ha-svg-icon>
+        <span class="item-text" slot="headline">${title}</span>
+      </ha-list-item-button>
+      ${
+        !this.alwaysExpand && title
+          ? this._renderToolTip("sidebar-tools", title)
           : nothing
       }
     `;
