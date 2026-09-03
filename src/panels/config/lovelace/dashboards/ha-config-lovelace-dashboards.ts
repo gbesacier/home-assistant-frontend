@@ -79,10 +79,6 @@ import { showDashboardDetailDialog } from "./show-dialog-lovelace-dashboard-deta
 import { showPanelDetailDialog } from "./show-dialog-panel-detail";
 
 export const PANEL_DASHBOARDS = [
-  "home",
-  "light",
-  "security",
-  "climate",
   "energy",
   "maintenance",
 ] as string[];

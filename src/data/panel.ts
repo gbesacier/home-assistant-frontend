@@ -14,7 +14,6 @@ import type { HomeAssistant, PanelInfo } from "../types";
 import { MARKETPLACE_NAME } from "../common/translations/name-placeholders";
 
 export const APP_PANEL = "app";
-export const HOME_PANEL = "home";
 export const MY_REDIRECT_PANEL = "_my_redirect";
 export const NOT_FOUND_PANEL = "notfound";
 export const PROFILE_PANEL = "profile";
@@ -24,10 +23,7 @@ export const LOVELACE_PANEL = "lovelace";
 export const SYSTEM_PANELS = [MY_REDIRECT_PANEL, NOT_FOUND_PANEL, APP_PANEL];
 
 /** Panel to show when no panel is picked. */
-export const DEFAULT_PANEL = HOME_PANEL;
-
-export const hasLegacyOverviewPanel = (hass: HomeAssistant): boolean =>
-  Boolean(hass.panels.lovelace?.config);
+export const DEFAULT_PANEL = LOVELACE_PANEL;
 
 export const getLegacyDefaultPanelUrlPath = (): string | null => {
   const defaultPanel = window.localStorage.getItem("defaultPanel");
@@ -35,16 +31,12 @@ export const getLegacyDefaultPanelUrlPath = (): string | null => {
 };
 
 export const getDefaultPanelUrlPath = (hass: HomeAssistant): string => {
-  const defaultPanel =
+  return (
     hass.userData?.default_panel ||
     hass.systemData?.default_panel ||
     getLegacyDefaultPanelUrlPath() ||
-    DEFAULT_PANEL;
-  // If default panel is lovelace and no old overview exists, fall back to home
-  if (defaultPanel === LOVELACE_PANEL && !hasLegacyOverviewPanel(hass)) {
-    return DEFAULT_PANEL;
-  }
-  return defaultPanel;
+    DEFAULT_PANEL
+  );
 };
 
 export const getDefaultPanel = (hass: HomeAssistant): PanelInfo => {

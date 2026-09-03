@@ -19,7 +19,7 @@ import { removeLaunchScreen } from "../util/launch-screen";
 import type { RouteOptions, RouterOptions } from "./hass-router-page";
 import { HassRouterPage } from "./hass-router-page";
 
-const CACHE_URL_PATHS = ["lovelace", "home", "config"];
+const CACHE_URL_PATHS = ["lovelace", "config"];
 const PANEL_READY_TIMEOUT = 2000;
 const DASHBOARD_READY_TIMEOUT = 5000;
 const COMPONENTS = {
@@ -54,28 +54,8 @@ const COMPONENTS = {
     load: () => import("../panels/media-browser/ha-panel-media-browser"),
     waitForReady: true,
   },
-  light: {
-    load: () => import("../panels/light/ha-panel-light"),
-    waitForReady: true,
-    readyTimeout: DASHBOARD_READY_TIMEOUT,
-  },
-  security: {
-    load: () => import("../panels/security/ha-panel-security"),
-    waitForReady: true,
-    readyTimeout: DASHBOARD_READY_TIMEOUT,
-  },
-  climate: {
-    load: () => import("../panels/climate/ha-panel-climate"),
-    waitForReady: true,
-    readyTimeout: DASHBOARD_READY_TIMEOUT,
-  },
   maintenance: {
     load: () => import("../panels/maintenance/ha-panel-maintenance"),
-    waitForReady: true,
-    readyTimeout: DASHBOARD_READY_TIMEOUT,
-  },
-  home: {
-    load: () => import("../panels/home/ha-panel-home"),
     waitForReady: true,
     readyTimeout: DASHBOARD_READY_TIMEOUT,
   },

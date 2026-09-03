@@ -58,7 +58,7 @@ import {
   isSecurityAlertActive,
   resolveSecurityAlertSeverity,
 } from "../../security/strategies/security-alerts";
-import { findSecurityEntities } from "../../security/strategies/security-view-strategy";
+import { findSecurityEntities } from "../../security/security-entity-filter";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { HomeSummaryCard } from "./types";
