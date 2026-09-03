@@ -13,9 +13,9 @@ import { forwardHaptic } from "../data/haptics";
  * A toggle switch component supporting Home Assistant theming, based on the webawesome switch.
  * Represents two states: on and off.
  *
- * @cssprop --ha-switch-size - The size of the switch track height. Defaults to `24px`.
- * @cssprop --ha-switch-thumb-size - The size of the thumb. Defaults to `18px`.
- * @cssprop --ha-switch-width - The width of the switch track. Defaults to `48px`.
+ * @cssprop --ha-switch-size - The size of the switch track height. Defaults to `14px`.
+ * @cssprop --ha-switch-thumb-size - The size of the thumb. Defaults to `20px`.
+ * @cssprop --ha-switch-width - The width of the switch track. Defaults to `36px`.
  * @cssprop --ha-switch-background-color - Background color of the unchecked track.
  * @cssprop --ha-switch-thumb-background-color - Background color of the unchecked thumb.
  * @cssprop --ha-switch-background-color-hover - Background color of the unchecked track on hover.
@@ -76,7 +76,7 @@ export class HaSwitch extends Switch {
       Switch.styles,
       css`
         :host {
-          --wa-form-control-toggle-size: var(--ha-switch-size, 24px);
+          --wa-form-control-toggle-size: var(--ha-switch-size, 14px);
           --wa-form-control-required-content: var(
             --ha-switch-required-marker,
             var(--ha-input-required-marker, "*")
@@ -85,8 +85,9 @@ export class HaSwitch extends Switch {
             --ha-switch-required-marker-offset,
             0.1rem
           );
-          --thumb-size: var(--ha-switch-thumb-size, 18px);
-          --width: var(--ha-switch-width, 48px);
+          --thumb-size: var(--ha-switch-thumb-size, 20px);
+          --width: var(--ha-switch-width, 36px);
+          --height: var(--wa-form-control-toggle-size);
         }
 
         label {
@@ -115,12 +116,13 @@ export class HaSwitch extends Switch {
         .switch {
           background-color: var(
             --ha-switch-background-color,
-            var(--ha-color-fill-disabled-quiet-resting)
+            var(--switch-unchecked-track-color, rgba(0, 0, 0, 0.38))
           );
-          border-color: var(
-            --ha-switch-border-color,
-            var(--ha-color-border-neutral-normal)
-          );
+          border-color: var(--ha-switch-border-color, transparent);
+          border-width: 0;
+          overflow: visible;
+          transition-duration: 90ms;
+          transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
         }
         label:not(.disabled):hover .switch,
         label:not(.disabled) .input:focus-visible ~ .switch {
@@ -128,19 +130,22 @@ export class HaSwitch extends Switch {
             --ha-switch-background-color-hover,
             var(
               --ha-switch-background-color,
-              var(--ha-color-fill-disabled-quiet-hover)
+              var(--switch-unchecked-track-color, rgba(0, 0, 0, 0.38))
             )
           );
+          border-color: var(--ha-switch-border-color-hover, transparent);
+          border-width: 0;
         }
         .checked .switch {
           background-color: var(
             --ha-switch-checked-background-color,
-            var(--ha-color-fill-primary-normal-resting)
+            var(
+              --switch-checked-track-color,
+              rgba(var(--rgb-primary-color, 3, 169, 244), 0.54)
+            )
           );
-          border-color: var(
-            --ha-switch-checked-border-color,
-            var(--ha-color-border-primary-loud)
-          );
+          border-color: var(--ha-switch-checked-border-color, transparent);
+          border-width: 0;
         }
         label:not(.disabled).checked:hover .switch,
         label:not(.disabled).checked .input:focus-visible ~ .switch {
@@ -148,30 +153,35 @@ export class HaSwitch extends Switch {
             --ha-switch-checked-background-color-hover,
             var(
               --ha-switch-checked-background-color,
-              var(--ha-color-fill-primary-normal-hover)
+              var(
+                --switch-checked-track-color,
+                rgba(var(--rgb-primary-color, 3, 169, 244), 0.54)
+              )
             )
           );
           border-color: var(
             --ha-switch-checked-border-color-hover,
             var(
               --ha-switch-checked-border-color,
-              var(--ha-color-border-primary-loud)
+              transparent
             )
           );
+          border-width: 0;
         }
 
         .switch .thumb {
           background-color: var(
             --ha-switch-thumb-background-color,
-            var(--ha-color-on-neutral-normal)
+            var(--switch-unchecked-button-color, #fafafa)
           );
-          border-color: var(
-            --ha-switch-thumb-border-color,
-            var(--ha-color-on-neutral-normal)
+          border-color: var(--ha-switch-thumb-border-color, transparent);
+          border-width: 0;
+          box-shadow: var(
+            --ha-switch-thumb-box-shadow,
+            0 3px 1px -2px rgba(0, 0, 0, 0.2),
+            0 2px 2px 0 rgba(0, 0, 0, 0.14),
+            0 1px 5px 0 rgba(0, 0, 0, 0.12)
           );
-          border-style: var(--wa-form-control-border-style);
-          border-width: var(--wa-form-control-border-width);
-          box-shadow: var(--ha-switch-thumb-box-shadow, var(--ha-box-shadow-s));
         }
         label:not(.disabled):hover .switch .thumb,
         label:not(.disabled) .input:focus-visible ~ .switch .thumb {
@@ -179,26 +189,31 @@ export class HaSwitch extends Switch {
             --ha-switch-thumb-background-color-hover,
             var(
               --ha-switch-thumb-background-color,
-              var(--ha-color-on-neutral-normal)
+              var(--switch-unchecked-button-color, #fafafa)
             )
           );
           border-color: var(
             --ha-switch-thumb-border-color-hover,
             var(
               --ha-switch-thumb-border-color,
-              var(--ha-color-on-neutral-normal)
+              transparent
             )
           );
+          border-width: 0;
         }
         .checked .switch .thumb {
           background-color: var(
             --ha-switch-checked-thumb-background-color,
-            var(--ha-color-on-primary-normal)
+            var(
+              --switch-checked-button-color,
+              var(--primary-color, #03a9f4)
+            )
           );
           border-color: var(
             --ha-switch-checked-thumb-border-color,
-            var(--ha-color-on-primary-normal)
+            transparent
           );
+          border-width: 0;
         }
         label:not(.disabled).checked:hover .switch .thumb,
         label:not(.disabled).checked .input:focus-visible ~ .switch .thumb {
@@ -206,20 +221,24 @@ export class HaSwitch extends Switch {
             --ha-switch-checked-thumb-background-color-hover,
             var(
               --ha-switch-checked-thumb-background-color,
-              var(--ha-color-on-primary-normal)
+              var(
+                --switch-checked-button-color,
+                var(--primary-color, #03a9f4)
+              )
             )
           );
           border-color: var(
             --ha-switch-checked-thumb-border-color-hover,
             var(
               --ha-switch-checked-thumb-border-color,
-              var(--ha-color-on-primary-normal)
+              transparent
             )
           );
+          border-width: 0;
         }
 
         label.disabled {
-          opacity: 1;
+          opacity: var(--ha-switch-disabled-opacity, 0.38);
           cursor: not-allowed;
         }
         /* Dim only the control, so a slotted label stays legible */
@@ -231,13 +250,18 @@ export class HaSwitch extends Switch {
         }
 
         /* Focus */
-        label:not(.disabled) .input:focus-visible ~ .switch .thumb {
-          outline: none;
-          outline-offset: none;
-        }
         label:not(.disabled) .input:focus-visible ~ .switch {
-          outline: var(--wa-focus-ring);
-          outline-offset: var(--wa-focus-ring-offset);
+          outline: none;
+        }
+        label:not(.disabled) .input:focus-visible ~ .switch .thumb {
+          box-shadow:
+            0 0 0 10px rgba(var(--rgb-primary-color, 3, 169, 244), 0.12),
+            var(
+              --ha-switch-thumb-box-shadow,
+              0 3px 1px -2px rgba(0, 0, 0, 0.2),
+              0 2px 2px 0 rgba(0, 0, 0, 0.14),
+              0 1px 5px 0 rgba(0, 0, 0, 0.12)
+            );
         }
 
         :host(:empty) slot.label {
