@@ -240,7 +240,8 @@ export const fetchStatistics = (
   statistic_ids?: string[],
   period: StatisticPeriod = "hour",
   units?: StatisticsUnitConfiguration,
-  types?: StatisticsTypes
+  types?: StatisticsTypes,
+  dayStartHour?: number
 ) =>
   callWS<Statistics>({
     type: "recorder/statistics_during_period",
@@ -248,6 +249,7 @@ export const fetchStatistics = (
     end_time: endTime?.toISOString(),
     statistic_ids,
     period,
+    day_start_hour: dayStartHour,
     units,
     types,
   });

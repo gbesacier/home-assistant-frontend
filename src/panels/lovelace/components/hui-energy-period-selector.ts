@@ -74,6 +74,8 @@ import {
   downloadEnergyData,
   getEnergyDefaultPeriodStorageKey,
   hasCombinableEnergySources,
+  shiftEnergyRangeToDayStart,
+  unshiftEnergyRangeFromDayStart,
 } from "../../../data/energy";
 import { EnergyCollectionController } from "../../../data/energy-collection-controller";
 import type {
@@ -569,7 +571,13 @@ export class HuiEnergyPeriodSelector extends LitElement {
   private _updateCollectionPeriod() {
     const energyCollection = this._energyCollection.collection;
     if (!energyCollection) return;
-    energyCollection.setPeriod(this._startDate!, this._endDate!);
+    // _startDate/_endDate are plain calendar days; the collection expects
+    // the energy day boundary (shifted to ENERGY_DAY_START_HOUR).
+    const { start, end } = shiftEnergyRangeToDayStart(
+      this._startDate!,
+      this._endDate!
+    );
+    energyCollection.setPeriod(start, end);
     energyCollection.refresh();
     this._scheduleLoadingIndicator();
   }
@@ -768,8 +776,22 @@ export class HuiEnergyPeriodSelector extends LitElement {
     this._combineSources = energyData.combineSources;
     this._hasCombinableSources = hasCombinableEnergySources(energyData.prefs);
     this._applyDefaultCombineSources();
-    this._startDate = energyData.start;
-    this._endDate = energyData.end || endOfToday();
+    const range = unshiftEnergyRangeFromDayStart(
+      energyData.start,
+      energyData.end || endOfToday()
+    );
+    this._startDate = calcDate(
+      range.start,
+      startOfDay,
+      this._i18n.locale,
+      this._hassConfig
+    );
+    this._endDate = calcDate(
+      range.end!,
+      endOfDay,
+      this._i18n.locale,
+      this._hassConfig
+    );
   }
 
   private _handleDatepickerToggle(ev: CustomEvent<{ open: boolean }>) {

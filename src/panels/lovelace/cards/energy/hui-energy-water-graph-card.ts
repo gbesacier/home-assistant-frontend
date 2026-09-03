@@ -4,6 +4,7 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { ENERGY_DAY_START_HOUR } from "../../../../data/energy";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption } from "echarts/charts";
 import { getEnergyColor } from "./common/color";
@@ -333,7 +334,12 @@ export class HuiEnergyWaterGraphCard
         datasets,
         this._start,
         this._end,
-        getSuggestedPeriod(this._start, this._end)
+        getSuggestedPeriod(
+          this._start,
+          this._end,
+          false,
+          ENERGY_DAY_START_HOUR
+        )
       )
     );
     this._yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
@@ -371,7 +377,12 @@ export class HuiEnergyWaterGraphCard
       this._start,
       this._compareStart!
     );
-    const period = getSuggestedPeriod(this._start, this._end);
+    const period = getSuggestedPeriod(
+      this._start,
+      this._end,
+      false,
+      ENERGY_DAY_START_HOUR
+    );
 
     waterSources.forEach((source, idx) => {
       let prevStart: number | null = null;

@@ -1,4 +1,4 @@
-import { addDays, endOfDay, startOfDay } from "date-fns";
+import { addDays, addHours, endOfDay, startOfDay } from "date-fns";
 import type { HassConfig } from "home-assistant-js-websocket";
 import { afterEach, assert, describe, it, vi } from "vitest";
 
@@ -26,6 +26,7 @@ import {
   shouldFallbackEnergyPeriodToYesterday,
   getEnergyDataCollection,
   saveEnergyPreferences,
+  ENERGY_DAY_START_HOUR,
   EMPTY_PREFERENCES,
   CompareMode,
   computeConsumptionData,
@@ -1236,21 +1237,19 @@ const energyPeriodDay = (now: Date, offset = 0) => {
     offset
   );
   return {
-    start: calcDate(day, startOfDay, energyPeriodLocale, energyPeriodConfig),
-    end: calcDate(day, endOfDay, energyPeriodLocale, energyPeriodConfig),
+    start: addHours(
+      calcDate(day, startOfDay, energyPeriodLocale, energyPeriodConfig),
+      ENERGY_DAY_START_HOUR
+    ),
+    end: addHours(
+      calcDate(day, endOfDay, energyPeriodLocale, energyPeriodConfig),
+      ENERGY_DAY_START_HOUR
+    ),
   };
 };
 
 describe("getNextEnergyPeriodStart", () => {
-  const isMidnight = (date: Date) =>
-    calcDate(
-      date,
-      startOfDay,
-      energyPeriodLocale,
-      energyPeriodConfig
-    ).getTime() === date.getTime();
-
-  it("rolls the real-time view over at midnight, statistics an hour later", () => {
+  it("rolls the real-time view over at 6am, statistics an hour later", () => {
     const now = new Date("2026-06-19T15:30:00-04:00");
 
     const realTime = getNextEnergyPeriodStart(
@@ -1266,28 +1265,21 @@ describe("getNextEnergyPeriodStart", () => {
       energyPeriodConfig
     );
 
-    // Real-time rolls over exactly at the next midnight.
-    assert.isTrue(isMidnight(realTime));
     assert.equal(
       realTime.getTime(),
-      new Date("2026-06-20T00:00:00-04:00").getTime()
+      new Date("2026-06-20T06:00:00-04:00").getTime()
     );
 
-    // Statistics roll over an hour after midnight, on the same day boundary.
+    // Statistics wait for the first hourly bucket after the 6am boundary.
     assert.equal(statistics.getTime() - realTime.getTime(), 60 * 60 * 1000);
     assert.equal(
-      calcDate(
-        statistics,
-        startOfDay,
-        energyPeriodLocale,
-        energyPeriodConfig
-      ).getTime(),
-      realTime.getTime()
+      statistics.getTime(),
+      new Date("2026-06-20T07:00:00-04:00").getTime()
     );
   });
 
-  it("advances the real-time view to the next midnight when called after midnight", () => {
-    const now = new Date("2026-06-20T00:30:00-04:00");
+  it("advances the real-time view to tomorrow at 6am after today's boundary", () => {
+    const now = new Date("2026-06-20T06:30:00-04:00");
 
     const realTime = getNextEnergyPeriodStart(
       true,
@@ -1296,17 +1288,15 @@ describe("getNextEnergyPeriodStart", () => {
       energyPeriodConfig
     );
 
-    assert.isTrue(isMidnight(realTime));
-    // Next midnight is June 21, not the already-passed June 20 midnight.
     assert.equal(
       realTime.getTime(),
-      new Date("2026-06-21T00:00:00-04:00").getTime()
+      new Date("2026-06-21T06:00:00-04:00").getTime()
     );
   });
 
-  it("wakes a non-today live day at today 01:00 during hour 0", () => {
-    const now = new Date("2026-06-20T00:30:00-04:00");
-    const todayOne = new Date("2026-06-20T01:00:00-04:00").getTime();
+  it("wakes a non-today live day at today's 7am statistic", () => {
+    const now = new Date("2026-06-20T06:30:00-04:00");
+    const todaySeven = new Date("2026-06-20T07:00:00-04:00").getTime();
 
     for (const offset of [-1, -2]) {
       assert.equal(
@@ -1317,13 +1307,13 @@ describe("getNextEnergyPeriodStart", () => {
           energyPeriodConfig,
           energyPeriodDay(now, offset).start
         ).getTime(),
-        todayOne
+        todaySeven
       );
     }
   });
 
-  it("keeps tomorrow 01:00 when statistics is already on today during hour 0", () => {
-    const now = new Date("2026-06-20T00:30:00-04:00");
+  it("keeps tomorrow 7am when statistics is already on today's period", () => {
+    const now = new Date("2026-06-20T06:30:00-04:00");
 
     assert.equal(
       getNextEnergyPeriodStart(
@@ -1333,14 +1323,14 @@ describe("getNextEnergyPeriodStart", () => {
         energyPeriodConfig,
         energyPeriodDay(now).start
       ).getTime(),
-      new Date("2026-06-21T01:00:00-04:00").getTime()
+      new Date("2026-06-21T07:00:00-04:00").getTime()
     );
   });
 });
 
 describe("shouldFallbackEnergyPeriodToYesterday", () => {
-  it("is true for the statistics view before 01:00", () => {
-    const now = new Date("2026-06-20T00:30:00-04:00");
+  it("is true for the statistics view before 07:00", () => {
+    const now = new Date("2026-06-20T06:30:00-04:00");
     assert.isTrue(
       shouldFallbackEnergyPeriodToYesterday(
         false,
@@ -1355,17 +1345,17 @@ describe("shouldFallbackEnergyPeriodToYesterday", () => {
         energyPeriodLocale,
         energyPeriodConfig
       ).getTime(),
-      new Date("2026-06-20T01:00:00-04:00").getTime()
+      new Date("2026-06-20T07:00:00-04:00").getTime()
     );
   });
 
-  it("is false at 01:00 and for the real-time view", () => {
-    const atOne = new Date("2026-06-20T01:00:00-04:00");
-    const beforeOne = new Date("2026-06-20T00:30:00-04:00");
+  it("is false at 07:00 and for the real-time view", () => {
+    const atSeven = new Date("2026-06-20T07:00:00-04:00");
+    const beforeSeven = new Date("2026-06-20T06:30:00-04:00");
     assert.isFalse(
       shouldFallbackEnergyPeriodToYesterday(
         false,
-        atOne,
+        atSeven,
         energyPeriodLocale,
         energyPeriodConfig
       )
@@ -1373,7 +1363,7 @@ describe("shouldFallbackEnergyPeriodToYesterday", () => {
     assert.isFalse(
       shouldFallbackEnergyPeriodToYesterday(
         true,
-        beforeOne,
+        beforeSeven,
         energyPeriodLocale,
         energyPeriodConfig
       )
@@ -1382,8 +1372,8 @@ describe("shouldFallbackEnergyPeriodToYesterday", () => {
 });
 
 describe("getEnergyLiveDayPeriod", () => {
-  it("keeps yesterday during hour 0 when that is the current period", () => {
-    const now = new Date("2026-06-20T00:30:00-04:00");
+  it("keeps yesterday before the first 6am-based statistic", () => {
+    const now = new Date("2026-06-20T06:30:00-04:00");
     const { start, end } = energyPeriodDay(now, -1);
     const live = getEnergyLiveDayPeriod(
       false,
@@ -1396,8 +1386,8 @@ describe("getEnergyLiveDayPeriod", () => {
     assert.equal(live.end.getTime(), end.getTime());
   });
 
-  it("keeps today during hour 0 when the user already picked today", () => {
-    const now = new Date("2026-06-20T00:30:00-04:00");
+  it("keeps today before its first 6am-based statistic when selected", () => {
+    const now = new Date("2026-06-20T06:30:00-04:00");
     const { start, end } = energyPeriodDay(now);
     const live = getEnergyLiveDayPeriod(
       false,
@@ -1410,7 +1400,7 @@ describe("getEnergyLiveDayPeriod", () => {
     assert.equal(live.end.getTime(), end.getTime());
   });
 
-  it("advances a stale yesterday to today after 01:00", () => {
+  it("advances a stale yesterday to today after 07:00", () => {
     const now = new Date("2026-06-20T10:00:00-04:00");
     const live = getEnergyLiveDayPeriod(
       false,
@@ -1438,8 +1428,8 @@ describe("getEnergyLiveDayPeriod", () => {
     assert.equal(live.end.getTime(), expected.end.getTime());
   });
 
-  it("falls back to yesterday for a stale live day during hour 0", () => {
-    const now = new Date("2026-06-20T00:30:00-04:00");
+  it("falls back to yesterday for a stale live day before 07:00", () => {
+    const now = new Date("2026-06-20T06:30:00-04:00");
     const live = getEnergyLiveDayPeriod(
       false,
       now,
@@ -2000,9 +1990,9 @@ describe("getEnergyDataCollection live day", () => {
   const energyInfoFetches = (callWS: ReturnType<typeof vi.fn>) =>
     callWS.mock.calls.filter((call) => call[0].type === "energy/info");
 
-  it("advances hour-0 yesterday to today at 01:00 and fetches the new day", async () => {
+  it("advances 6am yesterday to today at 7am and fetches the new day", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-06-20T00:30:00-04:00"));
+    vi.setSystemTime(new Date("2026-06-20T06:30:00-04:00"));
 
     const { collection, callWS } = createCollection("energy_timer");
     const refresh = vi.spyOn(collection, "refresh");

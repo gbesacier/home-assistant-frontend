@@ -43,7 +43,10 @@ import type { StatisticPeriod } from "../../../../../data/recorder";
 import { getPeriodicAxisLabelConfig } from "../../../../../components/chart/axis-label";
 import { createYAxisPrecisionBounds } from "../../../../../components/chart/y-axis-fraction-digits";
 import "../../../../../components/chart/ha-chart-tooltip-marker";
-import { getSuggestedPeriod } from "../../../../../data/energy";
+import {
+  ENERGY_DAY_START_HOUR,
+  getSuggestedPeriod,
+} from "../../../../../data/energy";
 
 export { fillDataGapsAndRoundCaps } from "../../../../../components/chart/round-caps";
 
@@ -125,7 +128,12 @@ export function getCommonOptions(
   yAxisFractionDigits = 1,
   getSeriesArea?: (seriesId: string) => string | undefined
 ): HaECOption {
-  const suggestedPeriod = getSuggestedPeriod(start, end, detailedDailyData);
+  const suggestedPeriod = getSuggestedPeriod(
+    start,
+    end,
+    detailedDailyData,
+    ENERGY_DAY_START_HOUR
+  );
   let suggestedMax = getSuggestedMax(suggestedPeriod, end, detailedDailyData);
 
   const compare = compareStart !== undefined && compareEnd !== undefined;

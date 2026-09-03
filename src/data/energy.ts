@@ -9,6 +9,7 @@ import {
   endOfDay,
   isFirstDayOfMonth,
   isLastDayOfMonth,
+  subHours,
   startOfDay,
 } from "date-fns";
 import type {
@@ -52,6 +53,7 @@ import {
 } from "./recorder";
 
 export const ENERGY_COLLECTION_KEY_PREFIX = "energy_";
+export const ENERGY_DAY_START_HOUR = 6;
 
 // Collection key for the statistics-based energy dashboard views (Overview,
 // Electricity, Gas, Water).
@@ -420,7 +422,8 @@ export const getFossilEnergyConsumption = async (
   energy_statistic_ids: string[],
   co2_statistic_id: string,
   endTime?: Date,
-  period: "5minute" | "hour" | "day" | "month" = "hour"
+  period: "5minute" | "hour" | "day" | "month" = "hour",
+  dayStartHour = 0
 ) =>
   callWS<FossilEnergyConsumption>({
     type: "energy/fossil_energy_consumption",
@@ -429,6 +432,7 @@ export const getFossilEnergyConsumption = async (
     energy_statistic_ids,
     co2_statistic_id,
     period,
+    day_start_hour: dayStartHour,
   });
 
 export interface EnergySourceByType {
@@ -821,6 +825,16 @@ const getStatisticsRange = (
         end && shiftToServerTimeZone(end, locale, config),
       ];
 
+export const shiftEnergyRangeToDayStart = (start: Date, end?: Date) => ({
+  start: addHours(start, ENERGY_DAY_START_HOUR),
+  end: end ? addHours(end, ENERGY_DAY_START_HOUR) : undefined,
+});
+
+export const unshiftEnergyRangeFromDayStart = (start: Date, end?: Date) => ({
+  start: subHours(start, ENERGY_DAY_START_HOUR),
+  end: end ? subHours(end, ENERGY_DAY_START_HOUR) : undefined,
+});
+
 const getEnergyData = async (
   options: EnergyCollectionOptions,
   prefs: EnergyPreferences,
@@ -830,6 +844,9 @@ const getEnergyData = async (
 ): Promise<EnergyData> => {
   const { callWS, entities, states, locale, config } = options;
   const info = await getEnergyInfo(callWS);
+
+  const { start: calendarStart, end: calendarEnd } =
+    unshiftEnergyRangeFromDayStart(start, end);
 
   let co2SignalEntity: string | undefined;
   for (const entity of Object.values(entities)) {
@@ -866,10 +883,10 @@ const getEnergyData = async (
 
   const allStatIDs = [...energyStatIds, ...waterStatIds, ...powerStatIds];
 
-  const dayDifference = differenceInDays(end || new Date(), start);
+  const dayDifference = differenceInDays(calendarEnd || new Date(), calendarStart);
 
-  const period = getSuggestedPeriod(start, end);
-  const finePeriod = getSuggestedPeriod(start, end, true);
+  const period = getSuggestedPeriod(start, end, false, ENERGY_DAY_START_HOUR);
+  const finePeriod = getSuggestedPeriod(start, end, true, ENERGY_DAY_START_HOUR);
   const [periodStart, periodEnd] = getStatisticsRange(
     locale,
     config,
@@ -942,7 +959,8 @@ const getEnergyData = async (
         energyStatIds,
         period,
         energyUnits,
-        ["change"]
+        ["change"],
+        ENERGY_DAY_START_HOUR
       )
     : {};
   const _gasEnergyStats: Statistics | Promise<Statistics> =
@@ -986,7 +1004,8 @@ const getEnergyData = async (
         waterStatIds,
         period,
         waterUnits,
-        ["change"]
+        ["change"],
+        ENERGY_DAY_START_HOUR
       )
     : {};
 
@@ -1002,13 +1021,13 @@ const getEnergyData = async (
     if (compare === CompareMode.PREVIOUS) {
       if (
         (calcDateProperty(
-          start,
+          calendarStart,
           isFirstDayOfMonth,
           locale,
           config
         ) as boolean) &&
         (calcDateProperty(
-          end || new Date(),
+          calendarEnd || new Date(),
           isLastDayOfMonth,
           locale,
           config
@@ -1021,8 +1040,8 @@ const getEnergyData = async (
           locale,
           config,
           -(calcDateDifferenceProperty(
-            end || new Date(),
-            start,
+            calendarEnd || new Date(),
+            calendarStart,
             differenceInMonths,
             locale,
             config
@@ -1057,7 +1076,8 @@ const getEnergyData = async (
         energyStatIds,
         period,
         energyUnits,
-        ["change"]
+        ["change"],
+        ENERGY_DAY_START_HOUR
       );
     }
     if (gasEnergyStatIds.length) {
@@ -1079,7 +1099,8 @@ const getEnergyData = async (
         waterStatIds,
         period,
         waterUnits,
-        ["change"]
+        ["change"],
+        ENERGY_DAY_START_HOUR
       );
     }
   }
@@ -1094,7 +1115,8 @@ const getEnergyData = async (
       consumptionStatIDs,
       co2SignalEntity,
       periodEnd,
-      period
+      period,
+      ENERGY_DAY_START_HOUR
     );
     if (compare) {
       _fossilEnergyConsumptionCompare = getFossilEnergyConsumption(
@@ -1103,7 +1125,8 @@ const getEnergyData = async (
         consumptionStatIDs,
         co2SignalEntity,
         periodEndCompare,
-        period
+        period,
+        ENERGY_DAY_START_HOUR
       );
     }
   }
@@ -1317,17 +1340,22 @@ export const hasCombinableEnergySources = (
   return new Set(sources.map((source) => source.type)).size < sources.length;
 };
 
-// When today's first hourly statistic becomes available (01:00 in the
-// configured timezone). Rolling the statistics view over at midnight would
-// show an empty graph.
+// The statistics view waits for the first hourly bucket after its 6am start.
 export const getEnergyFirstStatisticAt = (
   now: Date,
   locale: HomeAssistant["locale"],
   config: HomeAssistant["config"]
-): Date => addHours(calcDate(now, startOfDay, locale, config), 1);
+): Date =>
+  calcDate(
+    calcDate(now, startOfDay, locale, config),
+    addHours,
+    locale,
+    config,
+    ENERGY_DAY_START_HOUR + 1
+  );
 
-// The statistics Energy view shows yesterday until 01:00 so the graph is not
-// empty. The real-time "Now" view never does this — it has live data.
+// The statistics Energy view shows yesterday until the first 6am-based hourly
+// statistic is available. The real-time "Now" view never falls back.
 export const shouldFallbackEnergyPeriodToYesterday = (
   midnightRollover: boolean,
   now: Date,
@@ -1337,9 +1365,8 @@ export const shouldFallbackEnergyPeriodToYesterday = (
   !midnightRollover &&
   now.getTime() < getEnergyFirstStatisticAt(now, locale, config).getTime();
 
-// Live day used while a rollover timer is scheduled (today, or the hour-0
-// yesterday fallback). Custom dates do not use this. If the user already
-// picked today during hour 0, keep today rather than snapping back.
+// Live day used while a rollover timer is scheduled. Custom dates do not use
+// this. If the user already picked today before its first statistic, keep it.
 export const getEnergyLiveDayPeriod = (
   midnightRollover: boolean,
   now: Date,
@@ -1347,7 +1374,23 @@ export const getEnergyLiveDayPeriod = (
   config: HomeAssistant["config"],
   currentStart: Date
 ): { start: Date; end: Date } => {
-  const todayStart = calcDate(now, startOfDay, locale, config);
+  const todayStart = calcDate(
+    calcDate(now, startOfDay, locale, config),
+    addHours,
+    locale,
+    config,
+    ENERGY_DAY_START_HOUR
+  );
+  const tomorrowStart = calcDate(
+    calcDate(now, addDays, locale, config, 1),
+    startOfDay,
+    locale,
+    config
+  );
+  const todayEnd = addMilliseconds(
+    calcDate(tomorrowStart, addHours, locale, config, ENERGY_DAY_START_HOUR),
+    -1
+  );
   if (
     shouldFallbackEnergyPeriodToYesterday(
       midnightRollover,
@@ -1359,23 +1402,23 @@ export const getEnergyLiveDayPeriod = (
   ) {
     const yesterday = calcDate(now, addDays, locale, config, -1);
     return {
-      start: calcDate(yesterday, startOfDay, locale, config),
-      end: calcDate(yesterday, endOfDay, locale, config),
+      start: calcDate(
+        calcDate(yesterday, startOfDay, locale, config),
+        addHours,
+        locale,
+        config,
+        ENERGY_DAY_START_HOUR
+      ),
+      end: addMilliseconds(todayStart, -1),
     };
   }
   return {
     start: todayStart,
-    end: calcDate(now, endOfDay, locale, config),
+    end: todayEnd,
   };
 };
 
-// When does the collection's day period need to roll over to the next day?
-// With `midnightRollover` (the real-time "Now" view) it rolls over right at
-// midnight. Otherwise it waits an hour, until the new day's first hourly
-// statistic exists — rolling over at midnight would show an empty graph.
-// Pass `periodStart` when the collection is on a specific day: hour-0
-// yesterday (and any older stale live day) must wake at today 01:00, not
-// tomorrow 01:00. Keep tomorrow 01:00 only when the user already picked today.
+// The real-time view rolls at 6am; statistics wait for the 7am hourly bucket.
 export const getNextEnergyPeriodStart = (
   midnightRollover: boolean,
   now: Date,
@@ -1383,26 +1426,24 @@ export const getNextEnergyPeriodStart = (
   config: HomeAssistant["config"],
   periodStart?: Date
 ): Date => {
-  const todayStart = calcDate(now, startOfDay, locale, config);
-  if (
-    periodStart &&
-    shouldFallbackEnergyPeriodToYesterday(
-      midnightRollover,
-      now,
-      locale,
-      config
-    ) &&
-    periodStart.getTime() !== todayStart.getTime()
-  ) {
-    return getEnergyFirstStatisticAt(now, locale, config);
-  }
-  // Next midnight in the configured zone, not browser-local addDays, so a
-  // DST transition cannot skip a server-tz day.
-  const nextMidnight = addMilliseconds(
-    calcDate(now, endOfDay, locale, config),
-    1
+  const todayStart = calcDate(
+    calcDate(now, startOfDay, locale, config),
+    addHours,
+    locale,
+    config,
+    ENERGY_DAY_START_HOUR
   );
-  return midnightRollover ? nextMidnight : addHours(nextMidnight, 1);
+  const todayBoundary = calcDate(
+    todayStart,
+    addHours,
+    locale,
+    config,
+    midnightRollover ? 0 : 1
+  );
+  const alreadyOnToday = periodStart?.getTime() === todayStart.getTime();
+  return now < todayBoundary && !alreadyOnToday
+    ? todayBoundary
+    : calcDate(todayBoundary, addDays, locale, config, 1);
 };
 
 export interface EnergyCollectionOptions {
@@ -1657,14 +1698,18 @@ export const getEnergyDataCollection = (
     }
   };
 
+  const initialRange = shiftEnergyRangeToDayStart(
+    calcDate(initialStart, startOfDay, locale, config),
+    calcDate(initialEnd, endOfDay, locale, config)
+  );
   const collection: EnergyCollection = {
     get state() {
       return store.state;
     },
     refresh,
     subscribe,
-    start: calcDate(initialStart, startOfDay, locale, config),
-    end: calcDate(initialEnd, endOfDay, locale, config),
+    start: initialRange.start,
+    end: initialRange.end,
     combineSources:
       storedCombineSources === "true"
         ? true
@@ -1691,11 +1736,17 @@ export const getEnergyDataCollection = (
       collection.start = newStart;
       collection.end = newEnd;
       const periodNow = new Date();
+      const todayStart = addHours(
+        calcDate(periodNow, startOfDay, locale, config),
+        ENERGY_DAY_START_HOUR
+      );
+      const todayEnd = addHours(
+        calcDate(periodNow, endOfDay, locale, config),
+        ENERGY_DAY_START_HOUR
+      );
       followLiveDay =
-        collection.start.getTime() ===
-          calcDate(periodNow, startOfDay, locale, config).getTime() &&
-        collection.end?.getTime() ===
-          calcDate(periodNow, endOfDay, locale, config).getTime();
+        collection.start.getTime() === todayStart.getTime() &&
+        collection.end?.getTime() === todayEnd.getTime();
       if (followLiveDay) {
         scheduleUpdatePeriod();
       }
@@ -2680,15 +2731,22 @@ export const formatPowerShort = (
 export function getSuggestedPeriod(
   start: Date,
   end?: Date,
-  fine = false
+  fine = false,
+  dayStartHour = 0
 ): "5minute" | "hour" | "day" | "month" {
-  const dayDifference = differenceInDays(end || new Date(), start);
+  const normalizedStart = dayStartHour ? subHours(start, dayStartHour) : start;
+  const normalizedEnd = end
+    ? dayStartHour
+      ? subHours(end, dayStartHour)
+      : end
+    : undefined;
+  const dayDifference = differenceInDays(normalizedEnd || new Date(), normalizedStart);
 
   if (fine) {
     return dayDifference > 64 ? "day" : dayDifference > 8 ? "hour" : "5minute";
   }
-  return isFirstDayOfMonth(start) &&
-    (!end || isLastDayOfMonth(end)) &&
+  return isFirstDayOfMonth(normalizedStart) &&
+    (!normalizedEnd || isLastDayOfMonth(normalizedEnd)) &&
     dayDifference > 35
     ? "month"
     : dayDifference > 2

@@ -32,6 +32,7 @@ import type {
 import {
   calculateGridNetCost,
   computeConsumptionData,
+  ENERGY_DAY_START_HOUR,
   energySourcesByType,
   getBatteryEnergyStatIds,
   getBatteryFlowStatIds,
@@ -644,7 +645,12 @@ export class HuiEnergyUsageGraphCard
         datasets,
         this._start,
         this._end,
-        getSuggestedPeriod(this._start, this._end)
+        getSuggestedPeriod(
+          this._start,
+          this._end,
+          false,
+          ENERGY_DAY_START_HOUR
+        )
       )
     );
     this._yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
@@ -970,7 +976,12 @@ export class HuiEnergyUsageGraphCard
     // Only start timestamps available here, so center sub-daily bars from the
     // gap between the first two entries, clamped to the nominal period so
     // sparse or lone buckets stay centered on the same grid as dense data.
-    const period = getSuggestedPeriod(this._start, this._end);
+    const period = getSuggestedPeriod(
+      this._start,
+      this._end,
+      false,
+      ENERGY_DAY_START_HOUR
+    );
     const periodOffset = getPeriodMidpointOffset(
       period,
       uniqueKeys.length >= 2 ? uniqueKeys[1] - uniqueKeys[0] : undefined

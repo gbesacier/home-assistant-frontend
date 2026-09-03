@@ -6,7 +6,10 @@ import type {
   EnergyData,
   GasSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { getSuggestedPeriod } from "../../../../data/energy";
+import {
+  ENERGY_DAY_START_HOUR,
+  getSuggestedPeriod,
+} from "../../../../data/energy";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import type { HomeAssistant } from "../../../../types";
@@ -93,7 +96,7 @@ export function generateEnergyGasGraphData(
   // once here instead of recomputing (and re-allocating the transform
   // closure) inside each processDataSet call.
   const compareTransform = getCompareTransform(start, compareStart!);
-  const period = getSuggestedPeriod(start, end);
+  const period = getSuggestedPeriod(start, end, false, ENERGY_DAY_START_HOUR);
 
   if (energyData.statsCompare) {
     datasets.push(

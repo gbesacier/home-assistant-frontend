@@ -12,6 +12,7 @@ import type {
 import {
   computeConsumptionData,
   computeEnergyDeviceLabels,
+  ENERGY_DAY_START_HOUR,
   getSuggestedPeriod,
   getSummedData,
 } from "../../../../data/energy";
@@ -93,7 +94,12 @@ function processDataSet(
 ) {
   const data: BarSeriesOption[] = [];
   const compareTransform = getCompareTransform(ctx.start, ctx.compareStart!);
-  const period = getSuggestedPeriod(ctx.start, ctx.end);
+  const period = getSuggestedPeriod(
+    ctx.start,
+    ctx.end,
+    false,
+    ENERGY_DAY_START_HOUR
+  );
 
   // Lazily memoize a start -> change lookup per child stat so the per-point
   // child summation is O(1) instead of a linear `.find` scan. Mirrors the
@@ -228,7 +234,12 @@ function processUntracked(
     });
   });
   const compareTransform = getCompareTransform(ctx.start, ctx.compareStart!);
-  const period = getSuggestedPeriod(ctx.start, ctx.end);
+  const period = getSuggestedPeriod(
+    ctx.start,
+    ctx.end,
+    false,
+    ENERGY_DAY_START_HOUR
+  );
 
   // Split untracked into its positive part (genuine untracked consumption) and
   // its negative part (tracked devices over-reporting relative to the meter).
@@ -542,7 +553,12 @@ export function generateEnergyDevicesDetailGraphData(
   fillDataGapsAndRoundCaps(
     datasets,
     true,
-    generateFillBuckets(datasets, start, end, getSuggestedPeriod(start, end))
+    generateFillBuckets(
+      datasets,
+      start,
+      end,
+      getSuggestedPeriod(start, end, false, ENERGY_DAY_START_HOUR)
+    )
   );
   const yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
 

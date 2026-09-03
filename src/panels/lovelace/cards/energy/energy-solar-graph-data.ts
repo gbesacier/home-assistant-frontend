@@ -7,7 +7,10 @@ import type {
   EnergySolarForecasts,
   SolarSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { getSuggestedPeriod } from "../../../../data/energy";
+import {
+  ENERGY_DAY_START_HOUR,
+  getSuggestedPeriod,
+} from "../../../../data/energy";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import type { HomeAssistant } from "../../../../types";
@@ -85,7 +88,7 @@ export function generateEnergySolarGraphData(
   // them; compute each once instead of rebuilding the date-fns-heavy values per
   // call.
   const compareTransform = getCompareTransform(start, compareStart!);
-  const period = getSuggestedPeriod(start, end);
+  const period = getSuggestedPeriod(start, end, false, ENERGY_DAY_START_HOUR);
 
   const datasets: (BarSeriesOption | LineSeriesOption)[] = [];
 
@@ -339,7 +342,7 @@ function processForecast(
   // (which may be undefined) whereas the entry function uses `energyData.end ||
   // now`, so the two periods can legitimately differ; collapsing them would
   // change the forecast hour-flooring near an undefined end.
-  const period = getSuggestedPeriod(start, end);
+  const period = getSuggestedPeriod(start, end, false, ENERGY_DAY_START_HOUR);
 
   // Process solar forecast data.
   solarSources.forEach((source) => {
