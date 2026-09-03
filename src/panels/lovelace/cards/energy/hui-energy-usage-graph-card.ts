@@ -352,10 +352,14 @@ export class HuiEnergyUsageGraphCard
 
     const combine =
       this._config!.combine_sources ?? energyData.combineSources ?? false;
+    const hasBattery = energyData.prefs.energy_sources.some(
+      (source) => source.type === "battery"
+    );
     const combineTypes = new Set<string>(
       (["grid", "battery"] as const).filter(
         (type) =>
           combine &&
+          (type !== "grid" || !hasBattery) &&
           energyData.prefs.energy_sources.filter(
             (source) => source.type === type
           ).length > 1
@@ -394,6 +398,8 @@ export class HuiEnergyUsageGraphCard
       series: { to_battery: {}, from_battery: {} },
       combined: { to_battery: [], from_battery: [] },
     };
+    const gridImportCostStatIds: Record<string, string> = {};
+    const gridImportUnitPrices: Record<string, number> = {};
 
     for (const source of energyData.prefs.energy_sources) {
       if (source.type === "solar") {
@@ -455,6 +461,17 @@ export class HuiEnergyUsageGraphCard
         } else {
           statIds.from_grid = [gridSource.stat_energy_from];
         }
+        const importCostStatId =
+          gridSource.stat_cost ||
+          energyData.info.cost_sensors[gridSource.stat_energy_from];
+        if (importCostStatId) {
+          gridImportCostStatIds[gridSource.stat_energy_from] = importCostStatId;
+        }
+        if (gridSource.number_energy_price !== null) {
+          gridImportUnitPrices[gridSource.stat_energy_from] =
+            gridSource.number_energy_price;
+        }
+
         if (gridSource.name) {
           statLabels.from_grid[gridSource.stat_energy_from] =
             gridSource.stat_energy_to
@@ -578,6 +595,8 @@ export class HuiEnergyUsageGraphCard
           typeLabels,
           statLabels,
           batteryStatIds,
+          gridImportCostStatIds,
+          gridImportUnitPrices,
           trackY,
           combineTypes,
           true
@@ -608,6 +627,8 @@ export class HuiEnergyUsageGraphCard
         typeLabels,
         statLabels,
         batteryStatIds,
+        gridImportCostStatIds,
+        gridImportUnitPrices,
         trackY,
         combineTypes,
         false
@@ -705,6 +726,8 @@ export class HuiEnergyUsageGraphCard
       from_battery: Record<string, string>;
     },
     batteryStatIds: BatteryStatIds,
+    gridImportCostStatIds: Record<string, string>,
+    gridImportUnitPrices: Record<string, number>,
     trackY: (v: number) => void,
     combineTypes: Set<string>,
     compare = false
@@ -827,14 +850,105 @@ export class HuiEnergyUsageGraphCard
             consumptionData.used_grid[start];
         }
       }
-      combinedData.used_grid = {
-        used_grid:
-          buildCombinedUsed(
-            combinedData.from_grid,
-            gridNotUsed,
-            consumptionData.used_grid
-          ) ?? {},
-      };
+      const gridCostByStart: Record<string, Record<number, number>> = {};
+      for (const costStatId of Object.values(gridImportCostStatIds)) {
+        const stats = statistics[costStatId];
+        if (!stats) {
+          continue;
+        }
+        const byStart: Record<number, number> = {};
+        for (const stat of stats) {
+          if (stat.change === null || stat.change === undefined) {
+            continue;
+          }
+          byStart[stat.start] = stat.change;
+        }
+        gridCostByStart[costStatId] = byStart;
+      }
+
+      // When battery charging and multiple grid tariffs exist in one period,
+      // subtract charging from the cheapest tariff first while preserving all
+      // tariff-specific bars.
+      for (const [start, grid_to_battery] of Object.entries(gridNotUsed)) {
+        if (!grid_to_battery) {
+          continue;
+        }
+        const activeSources = Object.entries(combinedData.from_grid)
+          .filter(([, stats]) => (stats[start] || 0) > 0)
+          .map(([source]) => source);
+
+        if (!activeSources.length) {
+          continue;
+        }
+
+        const sortedSources = [...activeSources];
+        const getUnitCost = (source: string): number | undefined => {
+          const sourceEnergy = combinedData.from_grid![source][start] || 0;
+          if (!sourceEnergy) {
+            return undefined;
+          }
+          const costStatId = gridImportCostStatIds[source];
+          const costStatValue =
+            costStatId !== undefined
+              ? gridCostByStart[costStatId]?.[Number(start)]
+              : undefined;
+
+          if (costStatValue !== undefined && sourceEnergy > 0) {
+            const unitCost = costStatValue / sourceEnergy;
+            if (Number.isFinite(unitCost)) {
+              return unitCost;
+            }
+          }
+          const configuredPrice = gridImportUnitPrices[source];
+          if (configuredPrice !== undefined && Number.isFinite(configuredPrice)) {
+            return configuredPrice;
+          }
+          return undefined;
+        };
+
+        sortedSources.sort((a, b) => {
+          const aCost = getUnitCost(a);
+          const bCost = getUnitCost(b);
+          if (aCost !== undefined && bCost !== undefined) {
+            return aCost - bCost;
+          }
+          if (aCost !== undefined) {
+            return -1;
+          }
+          if (bCost !== undefined) {
+            return 1;
+          }
+
+          // If no explicit pricing is available, reduce the largest source first
+          // so subtraction remains deterministic and avoids negative values.
+          const aEnergy = combinedData.from_grid![a][start] || 0;
+          const bEnergy = combinedData.from_grid![b][start] || 0;
+          return bEnergy - aEnergy;
+        });
+
+        let remainingToSubtract = grid_to_battery;
+        for (const source of sortedSources) {
+          if (remainingToSubtract <= 0) {
+            break;
+          }
+
+          const sourceStats = combinedData.from_grid[source];
+          const currentValue = sourceStats[start] || 0;
+          if (!currentValue) {
+            continue;
+          }
+
+          const reduction = Math.min(currentValue, remainingToSubtract);
+          const nextValue = currentValue - reduction;
+          if (nextValue > 0) {
+            sourceStats[start] = nextValue;
+          } else {
+            delete sourceStats[start];
+          }
+
+          remainingToSubtract -= reduction;
+        }
+      }
     }
 
     if (summedData.home) {
