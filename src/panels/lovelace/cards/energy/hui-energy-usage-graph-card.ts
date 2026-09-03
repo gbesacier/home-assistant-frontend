@@ -680,6 +680,28 @@ export class HuiEnergyUsageGraphCard
         .filter((dataset) => (dataset.data as unknown[]).length)
         .map((dataset) => dataset.id as string)
     );
+    const datasetsById = new Map(
+      datasets.map((dataset) => [dataset.id as string, dataset])
+    );
+    // fillDataGapsAndRoundCaps rewrites points into { value: [...] } objects,
+    // so read the y value from either shape.
+    const getPointValue = (point: unknown): number | undefined => {
+      if (Array.isArray(point)) {
+        return Number(point[1]);
+      }
+      if (point && typeof point === "object" && "value" in point) {
+        const value = (point as { value: unknown }).value;
+        return Array.isArray(value) ? Number(value[1]) : Number(value);
+      }
+      return Number(point);
+    };
+    const hasNonZeroData = (dataset?: BarSeriesOption): boolean =>
+      Boolean(
+        dataset?.data?.some((point) => {
+          const value = getPointValue(point);
+          return value !== undefined && Math.abs(value) >= 1e-9;
+        })
+      );
     return datasets
       .filter(
         (dataset) =>
@@ -688,6 +710,21 @@ export class HuiEnergyUsageGraphCard
           (idsWithData.has(dataset.id as string) ||
             idsWithData.has(`compare-${dataset.id}`))
       )
+      .filter((dataset) => {
+        const id = dataset.id as string;
+        if (
+          !id.endsWith("-from_grid") &&
+          !id.endsWith("-to_grid") &&
+          !id.endsWith("-from_battery") &&
+          !id.endsWith("-to_battery")
+        ) {
+          return true;
+        }
+        return (
+          hasNonZeroData(dataset) ||
+          hasNonZeroData(datasetsById.get(`compare-${id}`))
+        );
+      })
       .map((dataset) => {
         const id = dataset.id as string;
         const compareId = `compare-${id}`;

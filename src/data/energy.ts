@@ -46,7 +46,6 @@ import {
   calculateStatisticSumGrowth,
   fetchStatistics,
   getDisplayUnit,
-  getStatisticLabel,
   getStatisticMetadata,
   ENERGY_UNITS,
   VOLUME_UNITS,

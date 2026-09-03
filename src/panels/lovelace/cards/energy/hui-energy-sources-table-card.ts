@@ -366,6 +366,7 @@ export class HuiEnergySourcesTableCard
     let gridImportIdx = 0;
     let gridExportIdx = 0;
     let totalBattery = 0;
+    let hasBatteryActivity = false;
 
     let totalGridCompare = 0;
     let totalBatteryCompare = 0;
@@ -473,6 +474,20 @@ export class HuiEnergySourcesTableCard
         : undefined;
 
     const compare = this._data.statsCompare !== undefined;
+    const isEffectivelyZero = (value: number): boolean =>
+      Math.abs(value) < 1e-9;
+    const hasAnyNonZeroValue = (
+      energy: number,
+      energyCompare: number,
+      cost: number,
+      costCompare: number
+    ): boolean =>
+      !(
+        isEffectivelyZero(energy) &&
+        (!compare || isEffectivelyZero(energyCompare)) &&
+        isEffectivelyZero(cost) &&
+        (!compare || isEffectivelyZero(costCompare))
+      );
 
     const gridCost = types.grid
       ? calculateGridNetCost(types.grid, this._data.info, this._data.stats)
@@ -631,6 +646,10 @@ export class HuiEnergySourcesTableCard
           return nothing;
         }
 
+        if (!hasAnyNonZeroValue(energy, energyCompare, cost, costCompare)) {
+          return nothing;
+        }
+
         totals[type] += energy;
         totalsCompare[type] += energyCompare;
         if (cost_stat) {
@@ -784,6 +803,25 @@ export class HuiEnergySourcesTableCard
                   return nothing;
                 }
 
+                const showBatteryDischarge =
+                  hasFromData &&
+                  !(
+                    isEffectivelyZero(energyFrom) &&
+                    (!compare || isEffectivelyZero(energyFromCompare))
+                  );
+                const showBatteryCharge =
+                  hasToData &&
+                  !(
+                    isEffectivelyZero(energyTo) &&
+                    (!compare || isEffectivelyZero(energyToCompare))
+                  );
+
+                if (!showBatteryDischarge && !showBatteryCharge) {
+                  return nothing;
+                }
+
+                hasBatteryActivity = true;
+
                 totalBattery += energyFrom - energyTo;
                 totalBatteryCompare += energyFromCompare - energyToCompare;
 
@@ -792,12 +830,16 @@ export class HuiEnergySourcesTableCard
                 }
 
                 if (combineType("battery")) {
-                  addToCombinedRow(
-                    "battery_out",
-                    energyFrom,
-                    energyFromCompare
-                  );
-                  addToCombinedRow("battery_in", -energyTo, -energyToCompare);
+                  if (showBatteryDischarge) {
+                    addToCombinedRow(
+                      "battery_out",
+                      energyFrom,
+                      energyFromCompare
+                    );
+                  }
+                  if (showBatteryCharge) {
+                    addToCombinedRow("battery_in", -energyTo, -energyToCompare);
+                  }
                   return nothing;
                 }
 
@@ -807,7 +849,7 @@ export class HuiEnergySourcesTableCard
                   source,
                   this._data!.statsMetadata
                 );
-                return html` ${this._renderRow(
+                return html` ${showBatteryDischarge ? this._renderRow(
                   computedStyles,
                   "battery_out",
                   discharge[0],
@@ -826,7 +868,7 @@ export class HuiEnergySourcesTableCard
                       )
                     : "",
                   discharge.length === 1
-                )}${this._renderRow(
+                ) : nothing}${showBatteryCharge ? this._renderRow(
                   computedStyles,
                   "battery_in",
                   charge[0],
@@ -845,7 +887,7 @@ export class HuiEnergySourcesTableCard
                       )
                     : "",
                   charge.length === 1
-                )}`;
+                ) : nothing}`;
               })}
               ${renderCombinedRow(
                 "battery_out",
@@ -862,7 +904,7 @@ export class HuiEnergySourcesTableCard
                 )
               )}
               ${
-                types.battery
+                types.battery && hasBatteryActivity
                   ? this._renderTotalRow(
                       this._i18n.localize(
                         "ui.panel.lovelace.cards.energy.energy_sources_table.battery_total"
@@ -895,6 +937,12 @@ export class HuiEnergySourcesTableCard
                     );
 
                   if (!hasData && !cost && !costCompare) {
+                    return nothing;
+                  }
+
+                  if (
+                    !hasAnyNonZeroValue(energy, energyCompare, cost, costCompare)
+                  ) {
                     return nothing;
                   }
 
@@ -952,6 +1000,12 @@ export class HuiEnergySourcesTableCard
                     _extractStatData(source.stat_energy_to, cost_stat || null);
 
                   if (!hasData && !cost && !costCompare) {
+                    return nothing;
+                  }
+
+                  if (
+                    !hasAnyNonZeroValue(energy, energyCompare, cost, costCompare)
+                  ) {
                     return nothing;
                   }
                   totalGrid -= energy;

@@ -2505,7 +2505,7 @@ describe("computeEnergyLabel", () => {
 
   it("uses the device name without the entity name", () => {
     const hass = createHass(
-      "Washer Energy",
+      "Energy",
       { name: "Energy", device_id: "device1" },
       { name: "Washer" }
     );
@@ -2554,7 +2554,7 @@ describe("computeEnergyLabel", () => {
     );
   });
 
-  it("uses the device name alone when the entity has no name of its own", () => {
+  it("uses the entity state name without composing the device name", () => {
     const hass = createHass(
       "Washer",
       { device_id: "device1", next_name_part: "device" },

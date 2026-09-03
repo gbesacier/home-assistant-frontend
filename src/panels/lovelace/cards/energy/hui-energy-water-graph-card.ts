@@ -4,7 +4,6 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
-import { ENERGY_DAY_START_HOUR } from "../../../../data/energy";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption } from "echarts/charts";
 import { getEnergyColor } from "./common/color";
@@ -26,12 +25,12 @@ import type {
   WaterSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
+  ENERGY_DAY_START_HOUR,
   getSuggestedPeriod,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
-import { getStatisticLabel } from "../../../../data/recorder";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
