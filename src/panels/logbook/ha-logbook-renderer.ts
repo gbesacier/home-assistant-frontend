@@ -3,11 +3,13 @@ import memoizeOne from "memoize-one";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, eventOptions, property, state } from "lit/decorators";
+import { computeDomain } from "../../common/entity/compute_domain";
 import { formatDate } from "../../common/datetime/format_date";
 import { capitalizeFirstLetter } from "../../common/string/capitalize-first-letter";
 import { restoreScroll } from "../../common/decorators/restore-scroll";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
+import { isNumericEntity } from "../../data/history";
 import type { LogbookEntry } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { haStyle, haStyleScrollbar } from "../../resources/styles";
@@ -62,7 +64,13 @@ class HaLogbookRenderer extends LitElement {
 
   @state() private _firstVisibleIndex = 0;
 
+  private _stateDurationsByIndex: Record<number, number> = {};
+
   protected willUpdate(changedProps: PropertyValues<this>) {
+    if (changedProps.has("entries") || changedProps.has("hass")) {
+      this._stateDurationsByIndex = this._computeStateDurationsByIndex();
+    }
+
     if (
       (!this.hasUpdated && this.virtualize) ||
       (changedProps.has("virtualize") && this.virtualize)
@@ -167,6 +175,7 @@ class HaLogbookRenderer extends LitElement {
         <ha-logbook-entry
           .hass=${this.hass}
           .item=${item}
+          .stateDurationMs=${this._stateDurationsByIndex[index]}
           .userIdToName=${this.userIdToName}
           .systemUserIds=${this.systemUserIds}
           .narrow=${this.narrow}
@@ -195,6 +204,39 @@ class HaLogbookRenderer extends LitElement {
   private _dayOf(index: number): number | undefined {
     const entry = this.entries[index];
     return entry ? new Date(entry.when * 1000).setHours(0, 0, 0, 0) : undefined;
+  }
+
+  private _computeStateDurationsByIndex(): Record<number, number> {
+    const durations: Record<number, number> = {};
+    const nowMs = Date.now();
+    const newerStateTimestampByEntity = new Map<string, number>();
+
+    this.entries.forEach((entry, index) => {
+      if (!this._isStateChange(entry)) {
+        return;
+      }
+
+      const entityId = entry.entity_id!;
+      const startedAt = entry.when * 1000;
+      const endedAt = newerStateTimestampByEntity.get(entityId) ?? nowMs;
+      durations[index] = Math.max(endedAt - startedAt, 0);
+      newerStateTimestampByEntity.set(entityId, startedAt);
+    });
+
+    return durations;
+  }
+
+  private _isStateChange(entry: LogbookEntry): boolean {
+    if (!entry.entity_id || entry.state === undefined) {
+      return false;
+    }
+
+    if (computeDomain(entry.entity_id) !== "sensor") {
+      return true;
+    }
+
+    const stateObj = this.hass.states[entry.entity_id];
+    return !!stateObj && !isNumericEntity("sensor", stateObj, undefined);
   }
 
   private _formatDateHeader(date: Date): string {

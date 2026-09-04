@@ -7,6 +7,7 @@ import { styleMap } from "lit/directives/style-map";
 import { computeTimelineColor } from "../../components/chart/timeline-color";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { formatTimeWithSeconds } from "../../common/datetime/format_time";
+import { formatElapsedTime } from "../../common/datetime/relative_time";
 import { useAmPm } from "../../common/datetime/use_am_pm";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-icon-next";
@@ -79,6 +80,7 @@ class HaLogbookEntry extends LitElement {
 
   @property({ type: Boolean, attribute: false }) public lastOfDay = false;
 
+  @property({ type: Number, attribute: false }) public stateDurationMs?: number;
   @property({ type: Boolean, attribute: "show-cause" }) public showCause =
     false;
 
@@ -101,11 +103,18 @@ class HaLogbookEntry extends LitElement {
       !this.narrow && !this.noIcon ? "timeline" : hideName ? "inline" : "list";
     const node = layout === "timeline" ? "icon" : "dot";
 
-    const renderedTime = formatTimeWithSeconds(
+    const timestamp = formatTimeWithSeconds(
       new Date(item.when),
       this.hass.locale,
       this.hass.config
     );
+    const renderedDuration =
+      this.stateDurationMs !== undefined
+        ? formatElapsedTime(this.stateDurationMs, this.hass.locale)
+        : undefined;
+    const renderedTime = renderedDuration
+      ? `${timestamp}  |  ${renderedDuration}`
+      : timestamp;
 
     const ctx: LogbookRenderItem = {
       ...item,
