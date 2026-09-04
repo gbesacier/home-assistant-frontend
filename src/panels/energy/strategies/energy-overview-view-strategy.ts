@@ -111,23 +111,6 @@ export class EnergyOverviewViewStrategy extends ReactiveElement {
       });
     }
 
-    if (isEnergyCardVisible("overview", "power-sources-graph", prefs, hidden)) {
-      view.sections!.push({
-        type: "grid",
-        cards: [
-          {
-            title: hass.localize(
-              "ui.panel.energy.cards.power_sources_graph_title"
-            ),
-            type: "power-sources-graph",
-            collection_key: collectionKey,
-            combine_sources: true,
-            show_legend: false,
-          },
-        ],
-      });
-    }
-
     if (isEnergyCardVisible("overview", "energy-usage-graph", prefs, hidden)) {
       view.sections!.push({
         type: "grid",

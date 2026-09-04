@@ -87,7 +87,6 @@ component (`_processDataSet`, `_processTotal`, `_processStatistics`,
 - `src/panels/lovelace/cards/energy/hui-energy-devices-detail-graph-card.ts`
 - `src/panels/lovelace/cards/energy/hui-energy-gas-graph-card.ts`
 - `src/panels/lovelace/cards/energy/hui-energy-water-graph-card.ts`
-- `src/panels/lovelace/cards/energy/hui-power-sources-graph-card.ts`
 
 To optimize one of these, first repeat the extraction pattern used for
 `statistics-chart-data.ts` / `state-history-chart-line-data.ts`:

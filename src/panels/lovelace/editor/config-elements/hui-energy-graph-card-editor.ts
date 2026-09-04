@@ -1,6 +1,5 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import memoizeOne from "memoize-one";
 import {
   assert,
   assign,
@@ -19,7 +18,6 @@ import type {
   EnergyCardBaseConfig,
   EnergyCardConfig,
   EnergyDistributionCardConfig,
-  PowerSourcesGraphCardConfig,
 } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -40,7 +38,7 @@ const SCHEMA: HaFormSchema[] = [
     visible: {
       field: "type",
       operator: "in",
-      value: ["power-sources-graph", "energy-usage-graph"],
+      value: ["energy-usage-graph"],
     },
     default: true,
     required: false,
@@ -52,7 +50,7 @@ const SCHEMA: HaFormSchema[] = [
       {
         field: "type",
         operator: "in",
-        value: ["power-sources-graph", "energy-usage-graph"],
+        value: ["energy-usage-graph"],
       },
       { field: "show_legend", operator: "not_eq", value: false },
     ],
@@ -75,9 +73,9 @@ const SCHEMA: HaFormSchema[] = [
         "energy-solar-graph",
         "energy-gas-graph",
         "energy-water-graph",
-        "power-sources-graph",
       ],
     },
+    default: false,
     required: false,
     selector: { boolean: {} },
   },
@@ -99,7 +97,6 @@ const cardConfigStruct = assign(
       literal("energy-solar-graph"),
       literal("energy-usage-graph"),
       literal("energy-water-graph"),
-      literal("power-sources-graph"),
     ]),
     title: optional(string()),
     collection_key: optional(string()),
@@ -118,17 +115,11 @@ export class HuiEnergyGraphCardEditor
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private _config?:
-    | EnergyCardBaseConfig
-    | EnergyCardConfig
-    | EnergyDistributionCardConfig
-    | PowerSourcesGraphCardConfig;
+    EnergyCardBaseConfig | EnergyCardConfig | EnergyDistributionCardConfig;
 
   public setConfig(
     config:
-      | EnergyCardBaseConfig
-      | EnergyCardConfig
-      | EnergyDistributionCardConfig
-      | PowerSourcesGraphCardConfig
+      EnergyCardBaseConfig | EnergyCardConfig | EnergyDistributionCardConfig
   ): void {
     assert(config, cardConfigStruct);
     this._config = config;
@@ -144,23 +135,12 @@ export class HuiEnergyGraphCardEditor
     return html` <ha-form
       .hass=${this.hass}
       .data=${data}
-      .schema=${this._schema(this._config.type)}
+      .schema=${SCHEMA}
       .computeLabel=${this._computeLabelCallback}
       .computeHelper=${this._computeHelperCallback}
       @value-changed=${this._valueChanged}
     ></ha-form>`;
   }
-
-  private _schema = memoizeOne((type: string): HaFormSchema[] =>
-    SCHEMA.map((field) =>
-      field.name === "combine_sources"
-        ? ({
-            ...field,
-            default: type === "power-sources-graph",
-          } as HaFormSchema)
-        : field
-    )
-  );
 
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", {
@@ -187,7 +167,7 @@ export class HuiEnergyGraphCardEditor
         );
       case "show_legend":
         return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.power-sources-graph.${schema.name}`
+          `ui.panel.lovelace.editor.card.energy-usage-graph.${schema.name}`
         );
       default:
         return this.hass!.localize(

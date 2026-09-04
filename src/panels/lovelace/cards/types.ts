@@ -274,13 +274,6 @@ export interface EnergyCarbonGaugeCardConfig extends EnergyCardConfig {
   type: "energy-carbon-consumed-gauge";
 }
 
-export interface PowerSourcesGraphCardConfig extends EnergyCardConfig {
-  type: "power-sources-graph";
-  show_legend?: boolean;
-  expand_legend?: boolean;
-  combine_sources?: boolean;
-}
-
 export interface EnergySankeyCardConfig extends EnergyCardSankeyConfig {
   type: "energy-sankey";
 }

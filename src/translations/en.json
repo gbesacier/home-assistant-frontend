@@ -11546,7 +11546,8 @@
             },
             "energy-usage-graph": {
               "name": "Energy usage graph",
-              "description": "This card shows the amount of energy your house has consumed, and from what source this energy came."
+              "description": "This card shows the amount of energy your house has consumed, and from what source this energy came.",
+              "show_legend": "Show legend"
             },
             "energy-solar-graph": {
               "name": "Solar production graph",
@@ -11559,11 +11560,6 @@
             "energy-water-graph": {
               "name": "Water consumption graph",
               "description": "This card shows the amount of water consumed per source."
-            },
-            "power-sources-graph": {
-              "name": "Power profile graph",
-              "description": "This card shows historical power data.",
-              "show_legend": "Show legend"
             },
             "energy-devices-graph": {
               "name": "Device energy graph",

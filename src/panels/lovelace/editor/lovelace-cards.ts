@@ -180,10 +180,6 @@ export const energyCards: Card[] = [
     showElement: false,
   },
   {
-    type: "power-sources-graph",
-    showElement: false,
-  },
-  {
     type: "energy-sources-table",
     showElement: false,
   },

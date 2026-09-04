@@ -75,17 +75,6 @@ export class PowerViewStrategy extends ReactiveElement {
       });
     }
 
-    if (isEnergyCardVisible("now", "power-sources-graph", prefs, hidden)) {
-      chartsSection.cards!.push({
-        title: hass.localize("ui.panel.energy.cards.power_sources_graph_title"),
-        type: "power-sources-graph",
-        collection_key: collectionKey,
-        grid_options: {
-          columns: 36,
-        },
-      });
-    }
-
     if (hasGasSrc) {
       badges.push({
         type: "gas-total",

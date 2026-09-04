@@ -148,12 +148,6 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
   ),
   entry(
     "overview",
-    "power-sources-graph",
-    "ui.panel.energy.cards.power_sources_graph_title",
-    (p) => hasPowerSources(p)
-  ),
-  entry(
-    "overview",
     "energy-usage-graph",
     "ui.panel.energy.cards.energy_usage_graph_title",
     (p) => hasGridSource(p) || hasBattery(p) || hasHomeSource(p)
@@ -283,14 +277,7 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "ui.panel.energy.cards.water_sankey_title",
     (p) => hasWaterDevices(p)
   ),
-
   // --- Now (power) ---
-  entry(
-    "now",
-    "power-sources-graph",
-    "ui.panel.energy.cards.power_sources_graph_title",
-    (p) => hasPowerSources(p)
-  ),
   entry(
     "now",
     "power-sankey",
