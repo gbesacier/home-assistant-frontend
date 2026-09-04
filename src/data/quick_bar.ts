@@ -3,7 +3,6 @@ import {
   mdiNavigationVariant,
   mdiReload,
   mdiServerNetwork,
-  mdiStorePlus,
 } from "@mdi/js";
 import { componentsWithService } from "../common/config/components_with_service";
 import {
@@ -149,34 +148,6 @@ export const generateNavigationCommands = (
     hass,
     filterOptions
   );
-  const appItems: BaseNavigationCommand[] = [];
-  if (hass.user?.is_admin && isComponentLoaded(hass.config, "hassio")) {
-    appItems.push({
-      path: "/config/apps/available",
-      icon_path: mdiStorePlus,
-      primary: hass.localize(
-        "ui.dialogs.quick-bar.commands.navigation.app_store"
-      ),
-      iconColor: "#F1C447",
-    });
-    if (apps) {
-      for (const app of apps.filter((a) => a.version)) {
-        appItems.push({
-          path: `/config/app/${app.slug}`,
-          app: { slug: app.slug, icon: app.icon },
-          primary: hass.localize(
-            "ui.dialogs.quick-bar.commands.navigation.app_info",
-            { app: app.name }
-          ),
-          secondary: hass.localize(
-            "ui.dialogs.quick-bar.commands.types.app_settings"
-          ),
-          iconColor: "#F1C447",
-        });
-      }
-    }
-  }
-
   const additionalItems = [
     {
       path: "",
@@ -190,7 +161,6 @@ export const generateNavigationCommands = (
   return finalizeNavigationCommands(hass.localize, [
     ...panelItems,
     ...sectionItems,
-    ...appItems,
     ...additionalItems,
   ]);
 };

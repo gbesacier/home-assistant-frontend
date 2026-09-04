@@ -263,14 +263,6 @@ class HaPanelConfig extends HassRouterPage {
         load: () =>
           import("./application_credentials/ha-config-application-credentials"),
       },
-      apps: {
-        tag: "ha-config-apps",
-        load: () => import("./apps/ha-config-apps"),
-      },
-      app: {
-        tag: "ha-config-app-dashboard",
-        load: () => import("./apps/ha-config-app-dashboard"),
-      },
     },
   };
 

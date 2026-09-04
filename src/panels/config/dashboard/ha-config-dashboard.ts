@@ -36,7 +36,6 @@ import {
 import { showQuickBar } from "../../../dialogs/quick-bar/show-dialog-quick-bar";
 import { showRestartDialog } from "../../../dialogs/restart/show-dialog-restart";
 import { showShortcutsDialog } from "../../../dialogs/shortcuts/show-shortcuts-dialog";
-import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import { ChildPanelReady } from "../../../layouts/panel-ready";
 import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
@@ -168,20 +167,10 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
   }
 
   private _pages = memoizeOne(
-    (
-      cloudStatus,
-      isCloudLoaded,
-      hasExternalSettings,
-      isAppsInfoDismissed,
-      isHassioLoaded
-    ) => {
-      const filterApps = (pages: PageNavigation[]) =>
-        isAppsInfoDismissed && !isHassioLoaded
-          ? pages.filter((page) => page.path !== "/config/apps")
-          : pages;
+    (cloudStatus, isCloudLoaded, hasExternalSettings) => {
       return [
         isCloudLoaded
-          ? filterApps([
+          ? [
               {
                 component: "cloud",
                 path: "/config/cloud",
@@ -192,8 +181,8 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
                 translationKey: "cloud",
               },
               ...configSections.dashboard,
-            ])
-          : filterApps(configSections.dashboard),
+            ]
+          : configSections.dashboard,
         hasExternalSettings ? configSections.dashboard_external_settings : [],
         configSections.dashboard_2,
         configSections.dashboard_3,
@@ -346,9 +335,7 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
           ${this._pages(
             this.cloudStatus,
             isComponentLoaded(this.hass.config, "cloud"),
-            this.hass.auth.external?.config.hasSettingsScreen,
-            this.hass.userData?.apps_info_dismissed,
-            isComponentLoaded(this.hass.config, "hassio")
+            this.hass.auth.external?.config.hasSettingsScreen
           ).map((categoryPages) =>
             categoryPages.length === 0
               ? nothing

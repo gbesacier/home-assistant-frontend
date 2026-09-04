@@ -631,50 +631,6 @@ export const getMyRedirects = (): Redirects => ({
     // Moved from Supervisor panel in 2022.5
     redirect: "/config/info",
   },
-  supervisor_store: {
-    component: "hassio",
-    redirect: "/config/apps/available",
-  },
-  supervisor_apps: {
-    component: "hassio",
-    redirect: "/config/apps",
-  },
-  supervisor_addons: {
-    component: "hassio",
-    redirect: "/config/apps",
-  },
-  supervisor: {
-    // Supervisor panel was removed in 2026.2, fallback to apps
-    component: "hassio",
-    redirect: "/config/apps",
-  },
-  supervisor_app: {
-    component: "hassio",
-    redirect: "/config/app",
-    params: {
-      app: "string",
-    },
-    optional_params: {
-      repository_url: "url",
-    },
-  },
-  supervisor_addon: {
-    component: "hassio",
-    redirect: "/config/app",
-    params: {
-      addon: "string",
-    },
-    optional_params: {
-      repository_url: "url",
-    },
-  },
-  supervisor_add_addon_repository: {
-    component: "hassio",
-    redirect: "/config/apps/available",
-    params: {
-      repository_url: "url",
-    },
-  },
   hacs_repository: {
     component: "marketplace",
     redirect: "/marketplace/_my_redirect/hacs_repository",
@@ -909,18 +865,6 @@ class HaPanelMy extends LitElement {
       return `${this._redirect!.redirect}?${marketplaceParams}`;
     }
 
-    // Special case for supervisor_app/supervisor_addon: use path-based URL
-    // Support both "app" (new) and "addon" (legacy) parameters
-    if (this._redirect!.redirect === "/config/app") {
-      const appSlug = params.app || params.addon;
-      if (appSlug) {
-        delete params.app;
-        delete params.addon;
-        const optionalParams = this._createOptionalParams(params);
-        return `/config/app/${appSlug}/info${optionalParams}`;
-      }
-    }
-
     const resultParams = this._createRedirectParams();
     return `${this._redirect!.redirect}${resultParams}`;
   }
@@ -948,25 +892,6 @@ class HaPanelMy extends LitElement {
     for (const [key, type] of Object.entries(
       this._redirect!.optional_params || {}
     )) {
-      const value = params[key];
-      if (value) {
-        if (!this._checkParamType(type, value)) {
-          throw Error();
-        }
-        resultParams[key] = value;
-      }
-    }
-    return Object.keys(resultParams).length
-      ? `?${createSearchParam(resultParams)}`
-      : "";
-  }
-
-  private _createOptionalParams(params: Record<string, string>): string {
-    if (!this._redirect!.optional_params) {
-      return "";
-    }
-    const resultParams = {};
-    for (const [key, type] of Object.entries(this._redirect!.optional_params)) {
       const value = params[key];
       if (value) {
         if (!this._checkParamType(type, value)) {
