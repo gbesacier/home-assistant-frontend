@@ -6,16 +6,12 @@ import {
   mdiCodeBraces,
   mdiCogOutline,
   mdiContentDuplicate,
-  mdiDevices,
   mdiDotsVertical,
   mdiDownload,
-  mdiInformationOutline,
-  mdiLinkVariant,
+  mdiFormatListBulletedSquare,
   mdiPencil,
   mdiPencilOff,
   mdiPencilOutline,
-  mdiPlusBoxMultipleOutline,
-  mdiTransitConnectionVariant,
 } from "@mdi/js";
 import type { HassEntity } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
@@ -59,10 +55,7 @@ import "../../components/ha-icon-button-prev";
 import "./ha-more-info-related";
 import { downloadCameraSnapshot } from "../../data/camera";
 import { apiContext } from "../../data/context";
-import type {
-  EntityRegistryEntry,
-  ExtEntityRegistryEntry,
-} from "../../data/entity/entity_registry";
+import type { ExtEntityRegistryEntry } from "../../data/entity/entity_registry";
 import {
   getExtendedEntityRegistryEntry,
   updateEntityRegistryEntry,
@@ -92,7 +85,6 @@ import {
 import "./controls/more-info-default";
 import type { FavoritesDialogContext } from "./favorites";
 import { getFavoritesDialogHandler } from "./favorites";
-import "./ha-more-info-add-to";
 import "./ha-more-info-details";
 import "./ha-more-info-history-and-logbook";
 import "./ha-more-info-info";
@@ -301,19 +293,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     );
   }
 
-  private _shouldShowAddEntityTo(): boolean {
-    return (
-      !!this.hass.user?.is_admin ||
-      !!this.hass.auth.external?.config.hasEntityAddTo
-    );
-  }
-
-  private _getDeviceId(): string | null {
-    const entity = this.hass.entities[this._entityId!] as
-      EntityRegistryEntry | undefined;
-    return entity?.device_id ?? null;
-  }
-
   private _setView(view: MoreInfoView) {
     updateHistoryState({
       dialogParams: {
@@ -398,6 +377,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     }
   }
 
+  private _goToDetails(): void {
+    this._setView("details");
+  }
+
   private _showChildView(ev: CustomEvent): void {
     this._pushChildView(ev.detail as ChildView);
   }
@@ -410,13 +393,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       view.viewHeaderImport();
     }
     this._childViewStack = [...this._childViewStack, view];
-  }
-
-  private _goToDevice(): void {
-    const deviceId = this._getDeviceId();
-    if (!deviceId) return;
-    navigate(`/config/devices/device/${deviceId}`);
-    this.closeDialog();
   }
 
   private _goToEdit() {
@@ -457,10 +433,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     });
   }
 
-  private _goToRelated(): void {
-    this._setView("related");
-  }
-
   private _getFavoritesContext(): FavoritesDialogContext | undefined {
     const entityId = this._entityId;
     const stateObj =
@@ -481,9 +453,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   private _handleMenuAction(ev: HaDropdownSelectEvent) {
     const action = ev.detail?.item?.value;
     switch (action) {
-      case "device":
-        this._goToDevice();
-        break;
       case "edit":
         this._goToEdit();
         break;
@@ -496,17 +465,8 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       case "copy_favorites":
         this._copyFavorites();
         break;
-      case "related":
-        this._goToRelated();
-        break;
-      case "add_to":
-        this._setView("add_to");
-        break;
       case "info":
         this._resetInitialView();
-        break;
-      case "details":
-        this._setView("details");
         break;
       case "download_snapshot":
         this._downloadSnapshot();
@@ -574,10 +534,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     await favoritesHandler.copy(favoritesContext);
   }
 
-  private _goToAddEntityTo() {
-    this._setView("add_to");
-  }
-
   private async _downloadSnapshot() {
     try {
       await downloadCameraSnapshot(this._api, this._entityId!);
@@ -606,10 +562,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
     const isAdmin = this.hass.user!.is_admin;
 
-    const deviceId = this._getDeviceId();
-    const deviceType =
-      (deviceId && this.hass.devices[deviceId].entry_type) || "device";
-
     const isDefaultView = this._currView === DEFAULT_VIEW && !this._childView;
     const showCloseIcon =
       isDefaultView && this._parentEntityIds.length === 0 && !this._childView;
@@ -622,9 +574,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     const breadcrumb = (
       nameParts ? BREADCRUMB_NAME.map((type) => nameParts[type]) : [entityId]
     ).filter((v): v is string => Boolean(v));
-    const addToMenuItem = this.hass.localize(
-      "ui.dialogs.more_info_control.add_to.item"
-    );
     const downloadSnapshotMenuItem =
       domain === "camera"
         ? html`
@@ -673,6 +622,11 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       favoritesContext && favoritesHandler?.canCopy
         ? !favoritesHandler.canCopy(favoritesContext.entry)
         : false;
+
+    const hasOverflowMenuItems =
+      supportsFavorites ||
+      this._shouldShowEditIcon(domain, stateObj) ||
+      domain === "camera";
 
     const isRTL = computeRTL(
       this.hass.language,
@@ -782,6 +736,14 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                       `
                     : nothing
                 }
+                <ha-icon-button
+                  slot="headerActionItems"
+                  .label=${this.hass.localize(
+                    "ui.dialogs.more_info_control.details"
+                  )}
+                  .path=${mdiFormatListBulletedSquare}
+                  @click=${this._goToDetails}
+                ></ha-icon-button>
                 ${
                   !__DEMO__ && isAdmin
                     ? html`
@@ -793,7 +755,9 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                           .path=${mdiCogOutline}
                           @click=${this._goToSettings}
                         ></ha-icon-button>
-                        <ha-dropdown
+                        ${
+                          hasOverflowMenuItems
+                            ? html`<ha-dropdown
                           slot="headerActionItems"
                           @closed=${stopPropagation}
                           @wa-select=${this._handleMenuAction}
@@ -809,21 +773,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                             domain === "camera"
                               ? html`
                                   ${downloadSnapshotMenuItem}
-                                  <wa-divider></wa-divider>
-                                `
-                              : nothing
-                          }
-                          ${
-                            this._shouldShowAddEntityTo()
-                              ? html`
-                                  <ha-dropdown-item value="add_to">
-                                    <ha-svg-icon
-                                      slot="icon"
-                                      .path=${mdiPlusBoxMultipleOutline}
-                                    ></ha-svg-icon>
-                                    ${addToMenuItem}
-                                  </ha-dropdown-item>
-
                                   <wa-divider></wa-divider>
                                 `
                               : nothing
@@ -873,25 +822,6 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                               : nothing
                           }
                           ${
-                            deviceId
-                              ? html`
-                                  <ha-dropdown-item value="device">
-                                    <ha-svg-icon
-                                      slot="icon"
-                                      .path=${
-                                        deviceType === "service"
-                                          ? mdiTransitConnectionVariant
-                                          : mdiDevices
-                                      }
-                                    ></ha-svg-icon>
-                                    ${this.hass.localize(
-                                      `ui.dialogs.more_info_control.${deviceType}_info`
-                                    )}
-                                  </ha-dropdown-item>
-                                `
-                              : nothing
-                          }
-                          ${
                             this._shouldShowEditIcon(domain, stateObj)
                               ? html`
                                   <ha-dropdown-item value="edit">
@@ -911,39 +841,11 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                 `
                               : nothing
                           }
-                          <ha-dropdown-item value="related">
-                            <ha-svg-icon
-                              slot="icon"
-                              .path=${mdiLinkVariant}
-                            ></ha-svg-icon>
-                            ${this.hass.localize(
-                              "ui.dialogs.more_info_control.related"
-                            )}
-                          </ha-dropdown-item>
-                          <ha-dropdown-item value="details">
-                            <ha-svg-icon
-                              slot="icon"
-                              .path=${mdiInformationOutline}
-                            ></ha-svg-icon>
-                            ${this.hass.localize(
-                              "ui.dialogs.more_info_control.details"
-                            )}
-                          </ha-dropdown-item>
-                        </ha-dropdown>
+                        </ha-dropdown>`
+                          : nothing
+                        }
                       `
                     : html`
-                        ${
-                          !__DEMO__ && this._shouldShowAddEntityTo()
-                            ? html`
-                                <ha-icon-button
-                                  slot="headerActionItems"
-                                  .label=${addToMenuItem}
-                                  .path=${mdiPlusBoxMultipleOutline}
-                                  @click=${this._goToAddEntityTo}
-                                ></ha-icon-button>
-                              `
-                            : nothing
-                        }
                         ${
                           domain === "camera"
                             ? html`
@@ -1043,23 +945,16 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                       .params=${{ entityId }}
                                     ></ha-more-info-related>
                                   `
-                                : this._currView === "add_to"
+                                : this._currView === "details"
                                   ? html`
-                                      <ha-more-info-add-to
-                                        .entityId=${entityId}
-                                        @add-to-action-selected=${this._goBack}
-                                      ></ha-more-info-add-to>
+                                      <ha-more-info-details
+                                        .hass=${this.hass}
+                                        .entry=${this._entry}
+                                        .params=${{ entityId }}
+                                        .yamlMode=${this._detailsYamlMode}
+                                      ></ha-more-info-details>
                                     `
-                                  : this._currView === "details"
-                                    ? html`
-                                        <ha-more-info-details
-                                          .hass=${this.hass}
-                                          .entry=${this._entry}
-                                          .params=${{ entityId }}
-                                          .yamlMode=${this._detailsYamlMode}
-                                        ></ha-more-info-details>
-                                      `
-                                    : nothing
+                                  : nothing
                       )
                 }
               </div>
