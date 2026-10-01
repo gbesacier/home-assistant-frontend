@@ -8,8 +8,16 @@ import {
 } from "../../../data/energy";
 import type { EnergyPreferences } from "../../../data/energy";
 import type { LovelaceStrategyConfig } from "../../../data/lovelace/config/strategy";
-import type { LovelaceConfig } from "../../../data/lovelace/config/types";
-import type { LovelaceStrategyViewConfig } from "../../../data/lovelace/config/view";
+import {
+  fetchConfig,
+  isStrategyDashboard,
+  type LovelaceConfig,
+} from "../../../data/lovelace/config/types";
+import type {
+  LovelaceStrategyViewConfig,
+  LovelaceViewConfig,
+  LovelaceViewRawConfig,
+} from "../../../data/lovelace/config/view";
 import type { LocalizeKeys } from "../../../common/translations/localize";
 import type { HomeAssistant } from "../../../types";
 import type { LovelaceStrategyDependency } from "../../lovelace/strategies/types";
@@ -139,18 +147,72 @@ export class EnergyDashboardStrategy extends ReactiveElement {
       views = candidateViews;
     }
 
+    if (views.some((view) => view.path === "now")) {
+      views = [
+        ...views.filter((view) => view.path === "now"),
+        ...views.filter((view) => view.path !== "now"),
+      ];
+    }
+
+    const customPowerView = views.some((view) => view.path === "now")
+      ? await fetchCustomPowerView(hass)
+      : undefined;
+
     return {
-      views: views.map((view) => ({
-        ...view,
-        strategy: { ...view.strategy, hidden_cards: hidden },
-        title:
+      views: views.map((view) => {
+        const title =
           view.title ||
-          hass.localize(`ui.panel.energy.title.${view.path}` as LocalizeKeys),
-      })),
+          hass.localize(`ui.panel.energy.title.${view.path}` as LocalizeKeys);
+        if (view.path === "now" && customPowerView) {
+          return {
+            ...customPowerView,
+            path: view.path,
+            subview: false,
+            title,
+          };
+        }
+        return {
+          ...view,
+          strategy: { ...view.strategy, hidden_cards: hidden },
+          title,
+        };
+      }),
     };
   }
 
   static noEditor = true;
+}
+
+async function fetchCustomPowerView(
+  hass: HomeAssistant
+): Promise<LovelaceViewConfig | undefined> {
+  const dashboards = [
+    { urlPath: null, subview: true },
+    { urlPath: "dashboard-power", subview: false },
+  ] as const;
+
+  for (const dashboard of dashboards) {
+    try {
+      const config = await fetchConfig(hass.connection, dashboard.urlPath, false);
+      if (isStrategyDashboard(config)) {
+        continue;
+      }
+
+      const view = config.views.find(
+        (candidate: LovelaceViewRawConfig) =>
+          !("strategy" in candidate) &&
+          candidate.path === "power" &&
+          Boolean(candidate.subview) === dashboard.subview
+      );
+      if (view) {
+        return view;
+      }
+    } catch (_err) {
+      // The optional dashboard may not exist.
+    }
+  }
+
+  return undefined;
 }
 
 async function fetchEnergyPrefs(
