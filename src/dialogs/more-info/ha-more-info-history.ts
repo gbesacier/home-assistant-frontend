@@ -4,10 +4,12 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { computeDomain } from "../../common/entity/compute_domain";
+import { fireEvent } from "../../common/dom/fire_event";
 import { createSearchParam } from "../../common/url/search-params";
 import "../../components/chart/state-history-charts";
 import "../../components/chart/statistics-chart";
 import "../../components/ha-alert";
+import "../../components/ha-button-toggle-group";
 import type { HistoryResult } from "../../data/history";
 import {
   computeHistory,
@@ -15,26 +17,94 @@ import {
 } from "../../data/history";
 import type {
   Statistics,
+  StatisticValue,
   StatisticsMetaData,
   StatisticsTypes,
 } from "../../data/recorder";
 import { fetchStatistics, getStatisticMetadata } from "../../data/recorder";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistant, ToggleButton } from "../../types";
+import type { MoreInfoHistoryPeriod } from "./const";
+import { DEFAULT_MORE_INFO_HISTORY_PERIOD } from "./const";
 
 declare global {
   interface HASSDomEvents {
     closed: undefined;
+    "history-period-changed": { value: MoreInfoHistoryPeriod };
   }
 }
 
 const statTypes: StatisticsTypes = ["state", "min", "mean", "max"];
+
+// Hours of data to fetch for each selectable history period.
+const PERIOD_HOURS_BACK: Record<MoreInfoHistoryPeriod, number> = {
+  hour: 1,
+  day: 24,
+  "7day": 24 * 7,
+};
+
+// Statistics are only ever recorded at a 5-minute resolution, so the
+// 7-day view is downsampled client-side to a coarser bucket size.
+const PERIOD_DOWNSAMPLE_MINUTES: Partial<
+  Record<MoreInfoHistoryPeriod, number>
+> = {
+  "7day": 30,
+};
+
+const downsampleStatistics = (
+  statistics: Statistics,
+  bucketMinutes: number
+): Statistics => {
+  const bucketMs = bucketMinutes * 60 * 1000;
+  const result: Statistics = {};
+  for (const [statisticId, values] of Object.entries(statistics)) {
+    const buckets = new Map<number, StatisticValue[]>();
+    for (const value of values) {
+      const bucketStart = Math.floor(value.start / bucketMs) * bucketMs;
+      if (!buckets.has(bucketStart)) {
+        buckets.set(bucketStart, []);
+      }
+      buckets.get(bucketStart)!.push(value);
+    }
+    result[statisticId] = [...buckets.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([bucketStart, bucketValues]) => {
+        const last = bucketValues[bucketValues.length - 1];
+        const mins = bucketValues
+          .map((v) => v.min)
+          .filter((v): v is number => v != null);
+        const maxs = bucketValues
+          .map((v) => v.max)
+          .filter((v): v is number => v != null);
+        const means = bucketValues
+          .map((v) => v.mean)
+          .filter((v): v is number => v != null);
+        return {
+          start: bucketStart,
+          end: bucketStart + bucketMs,
+          state: last.state,
+          last_reset: last.last_reset,
+          min: mins.length ? Math.min(...mins) : null,
+          max: maxs.length ? Math.max(...maxs) : null,
+          mean: means.length
+            ? means.reduce((a, b) => a + b, 0) / means.length
+            : null,
+          sum: last.sum,
+          change: bucketValues.reduce((acc, v) => acc + (v.change ?? 0), 0),
+        };
+      });
+  }
+  return result;
+};
 
 @customElement("ha-more-info-history")
 export class MoreInfoHistory extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public entityId!: string;
+
+  @property({ attribute: false })
+  public historyPeriod: MoreInfoHistoryPeriod = DEFAULT_MORE_INFO_HISTORY_PERIOD;
 
   @state() private _stateHistory?: HistoryResult;
 
@@ -68,21 +138,32 @@ export class MoreInfoHistory extends LitElement {
                   this._statistics
                     ? html`<div class="header-secondary">
                         ${this.hass.localize(
-                          "ui.dialogs.more_info_control.aggregate"
+                          this.historyPeriod === "7day"
+                            ? "ui.dialogs.more_info_control.aggregate_30min"
+                            : "ui.dialogs.more_info_control.aggregate"
                         )}
                       </div>`
                     : nothing
                 }
               </div>
-              ${
-                __DEMO__
-                  ? nothing
-                  : html`<a href=${this._showMoreHref}
-                      >${this.hass.localize(
-                        "ui.dialogs.more_info_control.show_more"
-                      )}</a
-                    >`
-              }
+              <div class="header-right">
+                <ha-button-toggle-group
+                  size="xs"
+                  variant="neutral"
+                  .buttons=${this._periodButtons()}
+                  .active=${this.historyPeriod}
+                  @value-changed=${this._periodChanged}
+                ></ha-button-toggle-group>
+                ${
+                  __DEMO__
+                    ? nothing
+                    : html`<a href=${this._showMoreHref}
+                        >${this.hass.localize(
+                          "ui.dialogs.more_info_control.show_more"
+                        )}</a
+                      >`
+                }
+              </div>
             </div>
             ${
               this._error
@@ -112,10 +193,41 @@ export class MoreInfoHistory extends LitElement {
     }`;
   }
 
+  private _periodButtons(): ToggleButton[] {
+    return [
+      {
+        label: this.hass.localize(
+          "ui.dialogs.more_info_control.history_period.seven_days"
+        ),
+        value: "7day",
+      },
+      {
+        label: this.hass.localize(
+          "ui.dialogs.more_info_control.history_period.day"
+        ),
+        value: "day",
+      },
+      {
+        label: this.hass.localize(
+          "ui.dialogs.more_info_control.history_period.hour"
+        ),
+        value: "hour",
+      },
+    ];
+  }
+
+  private _periodChanged(ev: CustomEvent<{ value: string }>) {
+    const value = ev.detail.value as MoreInfoHistoryPeriod;
+    if (value === this.historyPeriod) {
+      return;
+    }
+    fireEvent(this, "history-period-changed", { value });
+  }
+
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
 
-    if (changedProps.has("entityId")) {
+    if (changedProps.has("entityId") || changedProps.has("historyPeriod")) {
       this._stateHistory = undefined;
       this._statistics = undefined;
 
@@ -125,7 +237,13 @@ export class MoreInfoHistory extends LitElement {
 
       const params = {
         entity_id: this.entityId,
-        start_date: startOfYesterday().toISOString(),
+        start_date:
+          this.historyPeriod === "day"
+            ? startOfYesterday().toISOString()
+            : subHours(
+                new Date(),
+                PERIOD_HOURS_BACK[this.historyPeriod]
+              ).toISOString(),
         back: "1",
       };
 
@@ -208,7 +326,7 @@ export class MoreInfoHistory extends LitElement {
     const _metadata = this._getStatisticsMetaData([this.entityId]);
     const _statistics = fetchStatistics(
       this.hass!.callWS,
-      subHours(new Date(), 24),
+      subHours(new Date(), PERIOD_HOURS_BACK[this.historyPeriod]),
       undefined,
       [this.entityId],
       "5minute",
@@ -217,8 +335,11 @@ export class MoreInfoHistory extends LitElement {
     );
     const [metadata, statistics] = await Promise.all([_metadata, _statistics]);
     if (metadata && Object.keys(metadata).length) {
+      const downsampleMinutes = PERIOD_DOWNSAMPLE_MINUTES[this.historyPeriod];
       this._metadata = metadata;
-      this._statistics = statistics;
+      this._statistics = downsampleMinutes
+        ? downsampleStatistics(statistics, downsampleMinutes)
+        : statistics;
       this._statNames = { [this.entityId]: "" };
       return true;
     }
@@ -227,6 +348,9 @@ export class MoreInfoHistory extends LitElement {
 
   private async _getStateHistory(): Promise<void> {
     if (
+      // Statistics have a 5-minute resolution at best, so the 1-hour view
+      // always uses raw state history for finer-grained data.
+      this.historyPeriod !== "hour" &&
       isComponentLoaded(this.hass.config, "recorder") &&
       computeDomain(this.entityId) === "sensor"
     ) {
@@ -265,7 +389,7 @@ export class MoreInfoHistory extends LitElement {
           this.hass!.localize
         );
       },
-      24,
+      PERIOD_HOURS_BACK[this.historyPeriod],
       [this.entityId]
     ).catch((err) => {
       this._subscribed = undefined;
@@ -286,13 +410,21 @@ export class MoreInfoHistory extends LitElement {
         margin-bottom: var(--ha-space-2);
         padding-inline: var(--ha-space-6);
       }
+      .header-right {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: var(--ha-space-1);
+      }
       .header > a,
+      .header-right > a,
       a:visited {
         color: var(--primary-color);
       }
       .header-secondary {
         font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
+        white-space: nowrap;
       }
       h2 {
         margin: 0;

@@ -13,6 +13,11 @@ export {
   type MoreInfoView,
 } from "./more-info-view";
 
+/** Duration of the history chart shown in the more-info dialog. */
+export type MoreInfoHistoryPeriod = "hour" | "day" | "7day";
+
+export const DEFAULT_MORE_INFO_HISTORY_PERIOD: MoreInfoHistoryPeriod = "day";
+
 export const DOMAINS_NO_INFO = ["camera", "configurator"];
 /**
  * Entity domains that should be editable *if* they have an id present;

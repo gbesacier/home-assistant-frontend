@@ -4,6 +4,8 @@ import type { HomeAssistant } from "../../types";
 import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
+  DEFAULT_MORE_INFO_HISTORY_PERIOD,
+  type MoreInfoHistoryPeriod,
 } from "./const";
 import "./ha-more-info-history";
 import "./ha-more-info-logbook";
@@ -14,6 +16,9 @@ export class MoreInfoHistoryAndLogbook extends LitElement {
 
   @property({ attribute: false }) public entityId!: string;
 
+  @property({ attribute: false })
+  public historyPeriod: MoreInfoHistoryPeriod = DEFAULT_MORE_INFO_HISTORY_PERIOD;
+
   protected render() {
     return html`
       ${
@@ -22,6 +27,7 @@ export class MoreInfoHistoryAndLogbook extends LitElement {
               <ha-more-info-history
                 .hass=${this.hass}
                 .entityId=${this.entityId}
+                .historyPeriod=${this.historyPeriod}
               ></ha-more-info-history>
             `
           : ""

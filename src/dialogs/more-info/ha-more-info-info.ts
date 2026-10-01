@@ -8,9 +8,11 @@ import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
   computeShowNewMoreInfo,
+  DEFAULT_MORE_INFO_HISTORY_PERIOD,
   DOMAINS_FULL_HEIGHT_MORE_INFO,
   DOMAINS_NO_INFO,
   DOMAINS_WITH_MORE_INFO,
+  type MoreInfoHistoryPeriod,
 } from "./const";
 import "./ha-more-info-history";
 import "./ha-more-info-logbook";
@@ -27,6 +29,9 @@ export class MoreInfoInfo extends LitElement {
   @property({ attribute: false }) public editMode?: boolean;
 
   @property({ attribute: false }) public data?: Record<string, any>;
+
+  @property({ attribute: false })
+  public historyPeriod: MoreInfoHistoryPeriod = DEFAULT_MORE_INFO_HISTORY_PERIOD;
 
   protected render() {
     const entityId = this.entityId;
@@ -84,6 +89,7 @@ export class MoreInfoInfo extends LitElement {
               : html`<ha-more-info-history
                   .hass=${this.hass}
                   .entityId=${this.entityId}
+                  .historyPeriod=${this.historyPeriod}
                 ></ha-more-info-history>`
           }
           ${

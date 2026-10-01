@@ -77,9 +77,11 @@ import { showConfirmationDialog } from "../generic/show-dialog-box";
 import {
   computeShowHistoryComponent,
   computeShowLogBookComponent,
+  DEFAULT_MORE_INFO_HISTORY_PERIOD,
   DOMAINS_WITH_MORE_INFO,
   EDITABLE_DOMAINS_WITH_ID,
   EDITABLE_DOMAINS_WITH_UNIQUE_ID,
+  type MoreInfoHistoryPeriod,
   type MoreInfoView,
 } from "./const";
 import "./controls/more-info-default";
@@ -169,6 +171,9 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
 
   @state() private _childViewStack: ChildView[] = [];
 
+  @state() private _historyPeriod: MoreInfoHistoryPeriod =
+    DEFAULT_MORE_INFO_HISTORY_PERIOD;
+
   private get _childView(): ChildView | undefined {
     return this._childViewStack[this._childViewStack.length - 1];
   }
@@ -209,6 +214,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     this._childViewStack = [];
     this._infoEditMode = false;
     this._detailsYamlMode = false;
+    this._historyPeriod = DEFAULT_MORE_INFO_HISTORY_PERIOD;
 
     this.large = params.large ?? false;
     this._fill = false;
@@ -904,6 +910,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                 @entity-entry-updated=${this._entryUpdated}
                 @toggle-edit-mode=${this._handleToggleInfoEditModeEvent}
                 @hass-more-info=${this._handleMoreInfoEvent}
+                @history-period-changed=${this._handleHistoryPeriodChanged}
               >
                 ${
                   this._currView === "settings"
@@ -928,6 +935,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                   .entry=${this._entry}
                                   .editMode=${this._infoEditMode}
                                   .data=${this._data}
+                                  .historyPeriod=${this._historyPeriod}
                                 ></ha-more-info-info>
                               `
                             : this._currView === "history"
@@ -935,6 +943,7 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
                                   <ha-more-info-history-and-logbook
                                     .hass=${this.hass}
                                     .entityId=${this._entityId}
+                                    .historyPeriod=${this._historyPeriod}
                                   ></ha-more-info-history-and-logbook>
                                 `
                               : this._currView === "related"
@@ -1080,6 +1089,12 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     this._childViewStack = [];
     this._loadEntityRegistryEntry();
     this._syncUrl();
+  }
+
+  private _handleHistoryPeriodChanged(
+    ev: HASSDomEvent<{ value: MoreInfoHistoryPeriod }>
+  ) {
+    this._historyPeriod = ev.detail.value;
   }
 
   private _enableEscapeKeyClose = () => {
