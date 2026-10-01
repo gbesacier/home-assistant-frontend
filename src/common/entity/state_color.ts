@@ -44,10 +44,35 @@ const STATE_COLORED_DOMAIN = new Set([
   "weather",
 ]);
 
+/**
+ * Attribute name through which users can map specific entity state values to
+ * a CSS color (e.g. via `homeassistant: customize:`), such as mapping
+ * air-quality levels to a good<->bad color scale.
+ */
+export const STATE_COLOR_MAPPING_ATTRIBUTE = "state_color_mapping";
+
+export const customStateColor = (
+  stateObj: HassEntity,
+  state?: string
+): string | undefined => {
+  const compareState = state !== undefined ? state : stateObj?.state;
+  const mapping = stateObj?.attributes?.[STATE_COLOR_MAPPING_ATTRIBUTE];
+  if (!mapping || typeof mapping !== "object") {
+    return undefined;
+  }
+  const color = (mapping as Record<string, unknown>)[compareState];
+  return typeof color === "string" ? color : undefined;
+};
+
 export const stateColorCss = (stateObj: HassEntity, state?: string) => {
   const compareState = state !== undefined ? state : stateObj?.state;
   if (compareState === UNAVAILABLE) {
     return `var(--state-unavailable-color)`;
+  }
+
+  const customColor = customStateColor(stateObj, state);
+  if (customColor) {
+    return customColor;
   }
 
   const properties = stateColorProperties(stateObj, state);

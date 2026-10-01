@@ -5,7 +5,10 @@ import { labBrighten } from "../../common/color/lab";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { FIXED_DOMAIN_STATES } from "../../common/entity/get_states";
-import { stateColorProperties } from "../../common/entity/state_color";
+import {
+  customStateColor,
+  stateColorProperties,
+} from "../../common/entity/state_color";
 import { slugify } from "../../common/string/slugify";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import { computeCssValue } from "../../resources/css-variables";
@@ -31,6 +34,13 @@ function computeTimelineStateColor(
 
   if (state === UNKNOWN) {
     return computeCssValue("--history-unknown-color", computedStyles);
+  }
+
+  // A user-defined state -> color mapping (e.g. set via `customize:`) always
+  // takes priority over the built-in domain/device_class color scheme.
+  const customColor = customStateColor(stateObj, state);
+  if (customColor) {
+    return customColor;
   }
 
   const domain = computeDomain(stateObj.entity_id);
