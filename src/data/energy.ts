@@ -46,6 +46,7 @@ import {
   calculateStatisticSumGrowth,
   fetchStatistics,
   getDisplayUnit,
+  getStatisticLabel,
   getStatisticMetadata,
   ENERGY_UNITS,
   VOLUME_UNITS,
@@ -945,7 +946,9 @@ const getEnergyData = async (
   const powerUnits: StatisticsUnitConfiguration = {
     power: "kW",
   };
-  const waterUnit = getEnergyWaterUnit(states, config, prefs, statsMetadata);
+  const waterUnit =
+    getEnergyWaterDisplayUnitPreference() ??
+    getEnergyWaterUnit(states, config, prefs, statsMetadata);
   const waterUnits: StatisticsUnitConfiguration = {
     volume: waterUnit,
   };
@@ -1914,6 +1917,31 @@ const getEnergyWaterUnit = (
   }
 
   return config.unit_system.length === "km" ? "L" : "gal";
+};
+
+export const ENERGY_WATER_DISPLAY_UNIT_STORAGE_KEY =
+  "energyWaterDisplayUnit";
+
+/**
+ * User-chosen display unit for water consumption in the energy dashboard.
+ * When set, it wins over the unit derived from the water sensors; the
+ * recorder converts the statistics to this unit when they are fetched.
+ */
+export const getEnergyWaterDisplayUnitPreference = (): (typeof VOLUME_UNITS)[number] | undefined => {
+  const stored = localStorage.getItem(ENERGY_WATER_DISPLAY_UNIT_STORAGE_KEY);
+  return stored && VOLUME_UNITS.includes(stored as any)
+    ? (stored as (typeof VOLUME_UNITS)[number])
+    : undefined;
+};
+
+export const setEnergyWaterDisplayUnitPreference = (
+  unit: (typeof VOLUME_UNITS)[number] | undefined
+): void => {
+  if (unit) {
+    localStorage.setItem(ENERGY_WATER_DISPLAY_UNIT_STORAGE_KEY, unit);
+  } else {
+    localStorage.removeItem(ENERGY_WATER_DISPLAY_UNIT_STORAGE_KEY);
+  }
 };
 
 export const energyStatisticHelpUrl =

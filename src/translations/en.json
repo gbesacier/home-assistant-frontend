@@ -5072,6 +5072,8 @@
             "water_consumption": "Water consumption",
             "delete_water_source": "Remove water source",
             "add_water_source": "Add water source",
+            "display_unit": "Display unit",
+            "auto_unit": "Automatic (sensor unit)",
             "dialog": {
               "header": "Configure water consumption",
               "paragraph": "Water consumption is the volume of water that flows to your home.",

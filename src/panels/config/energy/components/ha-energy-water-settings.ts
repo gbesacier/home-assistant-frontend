@@ -2,12 +2,15 @@ import { mdiDelete, mdiPlus, mdiWater } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import memoizeOne from "memoize-one";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
+import "../../../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
+import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-svg-icon";
 import type {
@@ -16,9 +19,13 @@ import type {
   EnergyValidationIssue,
   WaterSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import {
+  getEnergyWaterDisplayUnitPreference,
+  saveEnergyPreferences,
+  setEnergyWaterDisplayUnitPreference,
+} from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
-import { getStatisticLabel } from "../../../../data/recorder";
+import { getStatisticLabel, VOLUME_UNITS } from "../../../../data/recorder";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -57,6 +64,8 @@ export class EnergyWaterSettings extends LitElement {
   @property({ attribute: false }) public editKey?: string;
 
   @property({ type: Boolean }) public narrow = false;
+  @state()
+  private _displayUnit = getEnergyWaterDisplayUnitPreference();
 
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
@@ -157,6 +166,35 @@ export class EnergyWaterSettings extends LitElement {
                 `
               : nothing
           }
+          <div class="row">
+            <span class="content"
+              >${this.hass.localize(
+                "ui.panel.config.energy.water.display_unit"
+              )}</span
+            >
+            <ha-dropdown
+              @wa-select=${this._handleUnitSelected}
+              placement="bottom-end"
+            >
+              <ha-button slot="trigger" appearance="outlined" size="s">
+                ${this._displayUnit ??
+                this.hass.localize("ui.panel.config.energy.water.auto_unit")}
+              </ha-button>
+              <ha-dropdown-item value="" .selected=${!this._displayUnit}>
+                ${this.hass.localize("ui.panel.config.energy.water.auto_unit")}
+              </ha-dropdown-item>
+              ${VOLUME_UNITS.map(
+                (unit) => html`
+                  <ha-dropdown-item
+                    value=${unit}
+                    .selected=${this._displayUnit === unit}
+                  >
+                    ${unit}
+                  </ha-dropdown-item>
+                `
+              )}
+            </ha-dropdown>
+          </div>
           <ha-button
             .href=${this._editorHref()}
             @click=${this.listPath ? nothing : this._addSource}
@@ -183,6 +221,15 @@ export class EnergyWaterSettings extends LitElement {
         this.statsMetadata?.[source.stat_energy_from]
       )
     );
+  }
+
+  private _handleUnitSelected(ev: HaDropdownSelectEvent) {
+    const unit = ev.detail?.item?.value as string;
+    const preferred = unit
+      ? (unit as (typeof VOLUME_UNITS)[number])
+      : undefined;
+    setEnergyWaterDisplayUnitPreference(preferred);
+    this._displayUnit = preferred;
   }
 
   private _addSource() {
