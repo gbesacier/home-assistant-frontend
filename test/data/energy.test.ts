@@ -15,6 +15,7 @@ import {
   calculateGridNetCost,
   computeConsumptionSingle,
   computeEnergyLabel,
+  computeEnergySourceLabel,
   computeEnergyDeviceLabels,
   formatConsumptionShort,
   calculateSolarConsumedGauge,
@@ -2632,6 +2633,103 @@ describe("computeEnergyLabel", () => {
     assert.equal(
       computeEnergyLabel(hass.states, hass.formatEntityName, "external:solar"),
       "external:solar"
+    );
+  });
+});
+
+describe("computeEnergySourceLabel", () => {
+  const ENTITY_ID = "sensor.grid_import_energy";
+
+  const createEntry = (
+    entry: Partial<EntityRegistryDisplayEntry>
+  ): EntityRegistryDisplayEntry =>
+    ({
+      entity_id: ENTITY_ID,
+      labels: [],
+      ...entry,
+    }) as EntityRegistryDisplayEntry;
+
+  const createDevice = (
+    device: Partial<DeviceRegistryEntry>
+  ): DeviceRegistryEntry =>
+    ({ id: "device1", name_by_user: null, ...device }) as DeviceRegistryEntry;
+
+  const createHass = (
+    friendlyName: string,
+    entry?: Partial<EntityRegistryDisplayEntry>,
+    device?: Partial<DeviceRegistryEntry>
+  ) =>
+    createMockHass(
+      {
+        [ENTITY_ID]: createMockEntityState(ENTITY_ID, "1", {
+          friendly_name: friendlyName,
+        }),
+      },
+      {
+        entities: entry ? { [ENTITY_ID]: createEntry(entry) } : {},
+        devices: device ? { device1: createDevice(device) } : {},
+      }
+    );
+
+  it("uses only the entity name, without the device name", () => {
+    const hass = createHass(
+      "Meter Import Energy",
+      { name: "Import Energy", device_id: "device1" },
+      { name: "Meter" }
+    );
+
+    assert.equal(
+      computeEnergySourceLabel(hass.states, hass.formatEntityName, ENTITY_ID),
+      "Import Energy"
+    );
+  });
+
+  it("falls back to the device name when the entity has no name of its own", () => {
+    const hass = createHass(
+      "Meter",
+      { device_id: "device1", next_name_part: "device" },
+      { name: "Meter" }
+    );
+
+    assert.equal(
+      computeEnergySourceLabel(hass.states, hass.formatEntityName, ENTITY_ID),
+      "Meter"
+    );
+  });
+
+  it("keeps a name set by the user", () => {
+    const hass = createHass(
+      "Meter Import Energy",
+      { name: "Import Energy", device_id: "device1" },
+      { name: "Meter" }
+    );
+
+    assert.equal(
+      computeEnergySourceLabel(
+        hass.states,
+        hass.formatEntityName,
+        ENTITY_ID,
+        undefined,
+        "Grid"
+      ),
+      "Grid"
+    );
+  });
+
+  it("uses the statistic metadata name when there is no entity", () => {
+    const hass = createMockHass();
+
+    assert.equal(
+      computeEnergySourceLabel(
+        hass.states,
+        hass.formatEntityName,
+        "external:grid",
+        {
+          statistic_id: "external:grid",
+          name: "Grid import",
+        } as StatisticsMetaData
+      ),
+      "Grid import"
     );
   });
 });

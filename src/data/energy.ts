@@ -490,6 +490,8 @@ const ENERGY_DEVICE_ENTITY_NAME = [
   { type: "entity" },
 ] satisfies EntityNameItem[];
 
+const ENERGY_SOURCE_NAME = [{ type: "entity" }] satisfies EntityNameItem[];
+
 /**
  * Display name of an individual device. A name set by the user always wins;
  * otherwise the device is named like an entity without the entity part, so
@@ -545,12 +547,37 @@ export const getBatteryName = (
     return source.name;
   }
   const primary = getBatteryPrimaryStat(source);
-  return computeEnergyLabel(
+  return computeEnergySourceLabel(
     states,
     formatEntityName,
     primary,
     statsMetadata?.[primary]
   );
+};
+
+/**
+ * Display name of an energy source (grid, solar, battery, gas, water). A name
+ * set by the user always wins; otherwise only the entity name is shown, without
+ * the device name.
+ */
+export const computeEnergySourceLabel = (
+  states: HomeAssistant["states"],
+  formatEntityName: HomeAssistant["formatEntityName"],
+  statisticId: string,
+  statisticsMetaData?: StatisticsMetaData,
+  customName?: string
+): string => {
+  if (customName) {
+    return customName;
+  }
+
+  const entity = states[statisticId];
+  if (entity) {
+    return formatEntityName(entity, ENERGY_SOURCE_NAME);
+  }
+
+  // External statistics have no entity to resolve a name against.
+  return statisticsMetaData?.name || statisticId;
 };
 
 export const computeEnergyStatisticArea = (

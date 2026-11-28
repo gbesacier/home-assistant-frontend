@@ -7,11 +7,11 @@ import type {
   GasSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
+  computeEnergySourceLabel,
   ENERGY_DAY_START_HOUR,
   getSuggestedPeriod,
 } from "../../../../data/energy";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
-import { getStatisticLabel } from "../../../../data/recorder";
 import type { HomeAssistant } from "../../../../types";
 import { getEnergyColor } from "./common/color";
 import { sumEnergyStatistics } from "./common/sum-statistics";
@@ -239,14 +239,13 @@ function processDataSet(
       type: "bar",
       cursor: "default",
       id: compare ? "compare-" + statId : statId,
-      name:
-        source.name ||
-        getStatisticLabel(
-          states,
-          formatEntityName,
-          statId,
-          statisticsMetaData[statId]
-        ),
+      name: computeEnergySourceLabel(
+        states,
+        formatEntityName,
+        statId,
+        statisticsMetaData[statId],
+        source.name
+      ),
       barMaxWidth: 50,
       itemStyle: {
         borderColor: getEnergyColor(

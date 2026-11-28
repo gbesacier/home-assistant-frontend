@@ -24,6 +24,7 @@ import {
 import type { EnergyData, EnergySourceByType } from "../../../../data/energy";
 import {
   calculateGridNetCost,
+  computeEnergySourceLabel,
   energySourcesByType,
   getBatteryEnergyStatIds,
   getBatteryName,
@@ -32,7 +33,6 @@ import {
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import {
   calculateStatisticSumGrowth,
-  getStatisticLabel,
   isExternalStatistic,
 } from "../../../../data/recorder";
 import type { Themes } from "../../../../data/ws-themes";
@@ -214,14 +214,13 @@ export class HuiEnergySourcesTableCard
       formatOptions
     );
 
-    const label =
-      name ||
-      getStatisticLabel(
-        this._states,
-        this._formatEntityName,
-        statId,
-        this._data?.statsMetadata[statId]
-      );
+    const label = computeEnergySourceLabel(
+      this._states,
+      this._formatEntityName,
+      statId,
+      this._data?.statsMetadata[statId],
+      name
+    );
 
     return html`<tr
       class="mdc-data-table__row ${classMap({

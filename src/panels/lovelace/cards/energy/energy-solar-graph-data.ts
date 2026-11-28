@@ -8,11 +8,11 @@ import type {
   SolarSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
+  computeEnergySourceLabel,
   ENERGY_DAY_START_HOUR,
   getSuggestedPeriod,
 } from "../../../../data/energy";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
-import { getStatisticLabel } from "../../../../data/recorder";
 import type { HomeAssistant } from "../../../../types";
 import { getEnergyColor } from "./common/color";
 import { sumEnergyStatistics } from "./common/sum-statistics";
@@ -288,14 +288,13 @@ function processDataSet(
       name: localize(
         "ui.panel.lovelace.cards.energy.energy_solar_graph.production",
         {
-          name:
-            source.name ||
-            getStatisticLabel(
-              states,
-              formatEntityName,
-              source.stat_energy_from,
-              statisticsMetaData[source.stat_energy_from]
-            ),
+          name: computeEnergySourceLabel(
+            states,
+            formatEntityName,
+            source.stat_energy_from,
+            statisticsMetaData[source.stat_energy_from],
+            source.name
+          ),
         }
       ),
       barMaxWidth: 50,
@@ -403,14 +402,13 @@ function processForecast(
             name: localize(
               "ui.panel.lovelace.cards.energy.energy_solar_graph.forecast",
               {
-                name:
-                  source.name ||
-                  getStatisticLabel(
-                    states,
-                    formatEntityName,
-                    source.stat_energy_from,
-                    statisticsMetaData[source.stat_energy_from]
-                  ),
+                name: computeEnergySourceLabel(
+                  states,
+                  formatEntityName,
+                  source.stat_energy_from,
+                  statisticsMetaData[source.stat_energy_from],
+                  source.name
+                ),
               }
             ),
             step: false,

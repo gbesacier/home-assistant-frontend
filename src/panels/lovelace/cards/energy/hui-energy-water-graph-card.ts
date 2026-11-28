@@ -25,6 +25,7 @@ import type {
   WaterSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
+  computeEnergySourceLabel,
   ENERGY_DAY_START_HOUR,
   getSuggestedPeriod,
   validateEnergyCollectionKey,
@@ -424,14 +425,13 @@ export class HuiEnergyWaterGraphCard
         id: compare
           ? "compare-" + source.stat_energy_from
           : source.stat_energy_from,
-        name:
-          source.name ||
-          getStatisticLabel(
-            this._states,
-            this._formatters.formatEntityName,
-            source.stat_energy_from,
-            statisticsMetaData[source.stat_energy_from]
-          ),
+        name: computeEnergySourceLabel(
+          this._states,
+          this._formatters.formatEntityName,
+          source.stat_energy_from,
+          statisticsMetaData[source.stat_energy_from],
+          source.name
+        ),
         barMaxWidth: 50,
         itemStyle: {
           borderColor: getEnergyColor(

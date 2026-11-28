@@ -32,6 +32,7 @@ import type {
 import {
   calculateGridNetCost,
   computeConsumptionData,
+  computeEnergySourceLabel,
   ENERGY_DAY_START_HOUR,
   energySourcesByType,
   getBatteryEnergyStatIds,
@@ -43,7 +44,6 @@ import {
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
-import { getStatisticLabel } from "../../../../data/recorder";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
@@ -1056,7 +1056,7 @@ export class HuiEnergyUsageGraphCard
             type in typeLabels
               ? typeLabels[type]
               : statLabels[type]?.[statId] ||
-                getStatisticLabel(
+                computeEnergySourceLabel(
                   this._states,
                   this._formatters.formatEntityName,
                   statId,
